@@ -17,10 +17,10 @@ defmodule ClientesMcp.JenkinsTest do
 
   defp chamar(nome, args \\ %{}, ctx \\ @ctx), do: Jenkins.chamar(nome, args, ctx)
 
-  test "as 5 tools têm nome, descrição e inputSchema" do
+  test "as 6 tools têm nome, descrição e inputSchema" do
     tools = Jenkins.tools()
     assert Enum.map(tools, & &1["name"]) == Jenkins.nomes()
-    assert length(tools) == 5
+    assert length(tools) == 6
 
     for t <- tools do
       assert is_binary(t["description"])
@@ -172,6 +172,54 @@ defmodule ClientesMcp.JenkinsTest do
           {"client_secret: s3", "client_secret: ***"}
         ] do
       assert ClientesMcp.Segredos.mascarar(entrada) == esperado
+    end
+  end
+
+  describe "jenkins_triagem" do
+    test "agrupa, classifica e sugere a issue, usando o NÚMERO do build" do
+      Process.put(:jenkins_falso_casos, [
+        %{
+          "className" => "login",
+          "name" => "a",
+          "status" => "FAILED",
+          "errorDetails" => "java.net.UnknownHostException: serverest"
+        },
+        %{
+          "className" => "login",
+          "name" => "b",
+          "status" => "FAILED",
+          "errorDetails" => "java.net.UnknownHostException: serverest"
+        },
+        %{"className" => "login", "name" => "c", "status" => "PASSED"}
+      ])
+
+      assert {:ok, r} = chamar("jenkins_triagem", %{"job" => "ruby-e2e-tests"})
+
+      assert {"/job/ruby-e2e-tests/7/testReport/api/json", _} =
+               Process.get(:jenkins_falso_chamada)
+
+      assert r.build == 7
+      assert r.causas == 1
+      assert r.falhas_reais == 2
+      assert [grupo] = r.grupos
+      assert grupo.tipo == "ambiente"
+      assert grupo.sugestao.tipo_issue == "tarefa"
+      assert grupo.sugestao.impressao_digital == grupo.impressao_digital
+      assert r.proximo_passo =~ "SEM confirmar"
+    end
+
+    test "build sem relatório JUnit" do
+      assert {:ok, r} =
+               chamar("jenkins_triagem", %{"job" => "ruby-e2e-tests", "build" => "ultimo_falho"})
+
+      assert r.causas == 2
+
+      # karate-api-tests no falso não tem build detalhado: 404 no build
+      assert {:erro, _} = chamar("jenkins_triagem", %{"job" => "karate-api-tests"})
+    end
+
+    test "sem job é erro de protocolo" do
+      assert {:invalido, _} = chamar("jenkins_triagem", %{})
     end
   end
 end

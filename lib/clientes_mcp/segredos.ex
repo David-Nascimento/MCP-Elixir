@@ -4,7 +4,8 @@ defmodule ClientesMcp.Segredos do
   (logs do Jenkins, descrições e comentários do Jira).
 
   É uma rede de segurança, não uma garantia: pega os formatos comuns
-  (`token=...`, `password: ...`, `Authorization: ...`).
+  (`token=...`, `password: ...`, `Authorization: ...`, tokens JWT e senhas
+  de massa de teste como `Senha@abc123`).
   """
 
   @doc """
@@ -16,10 +17,20 @@ defmodule ClientesMcp.Segredos do
       "Authorization: ***"
       iex> ClientesMcp.Segredos.mascarar("12 scenarios (12 passed)")
       "12 scenarios (12 passed)"
+      iex> ClientesMcp.Segredos.mascarar("token: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc-_x")
+      "token: ***jwt***"
+      iex> ClientesMcp.Segredos.mascarar("veio <eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc>")
+      "veio <***jwt***>"
+      iex> ClientesMcp.Segredos.mascarar("  'Senha@dbe868'")
+      "  '***'"
   """
   @spec mascarar(String.t()) :: String.t()
   def mascarar(texto) do
     texto
+    # Tokens JWT (três partes em Base64 separadas por ponto, começando com eyJ).
+    |> then(&Regex.replace(~r/eyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]*/, &1, "***jwt***"))
+    # Valores que começam com "Senha@"/"Password!"... (formato comum em massas de teste).
+    |> then(&Regex.replace(~r/\b(?:senha|password|passwd)[@#!$%&*][^\s'"]*/i, &1, "***"))
     |> then(&Regex.replace(~r/(authorization\s*[:=]\s*)(bearer\s+|basic\s+)?\S+/i, &1, "\\1***"))
     |> then(
       &Regex.replace(

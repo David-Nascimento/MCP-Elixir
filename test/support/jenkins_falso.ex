@@ -8,6 +8,7 @@ defmodule ClientesMcp.Jenkins.Falso do
       Process.put(:jenkins_falso, :fora_do_ar)      # nada respondendo
       Process.put(:jenkins_falso, :login_recusado)  # usuário/token errados
       Process.put(:jenkins_falso_log, "texto")      # log do build
+      Process.put(:jenkins_falso_casos, [casos])    # casos do relatório JUnit
 
   A última chamada fica em `Process.get(:jenkins_falso_chamada)`.
 
@@ -76,6 +77,10 @@ defmodule ClientesMcp.Jenkins.Falso do
              }
            ]
          })}
+
+      resto in ["lastBuild/testReport/api/json", "7/testReport/api/json"] and
+          is_list(Process.get(:jenkins_falso_casos)) ->
+        {:ok, %{"suites" => [%{"name" => "s", "cases" => Process.get(:jenkins_falso_casos)}]}}
 
       resto in ["lastBuild/testReport/api/json", "7/testReport/api/json"] ->
         {:ok,

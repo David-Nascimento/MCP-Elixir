@@ -6,12 +6,17 @@ defmodule ClientesMcp.Jira.Cliente do
   mentira (`test/support/jira_falso.ex`). Qual usar vem da configuração
   `:jira_cliente`.
 
-  Rotas usadas (todas só de leitura, `GET`):
+  Rotas de leitura (`GET`):
 
     * `/rest/api/3/myself` — quem está logado (serve para testar o login)
     * `/rest/api/3/search/jql` — busca por JQL, paginada por `nextPageToken`
     * `/rest/api/3/issue/<CHAVE>` — uma issue
     * `/rest/api/3/issue/<CHAVE>/comment` — comentários da issue
+    * `/rest/api/3/issue/createmeta/<PROJETO>/issuetypes` — tipos de issue do projeto
+
+  Rota de escrita (`POST`), usada só por `jira_criar_issue` com `confirmar: true`:
+
+    * `/rest/api/3/issue` — cria uma issue
 
   A rota antiga `/rest/api/3/search` foi removida do Jira Cloud; por isso a
   busca usa `/search/jql`, que não devolve o total, só a próxima página.
@@ -29,6 +34,9 @@ defmodule ClientesMcp.Jira.Cliente do
   @type erro :: :nao_encontrado | String.t()
 
   @callback get(config(), caminho :: String.t(), params :: keyword()) ::
+              {:ok, map()} | {:error, erro()}
+
+  @callback post(config(), caminho :: String.t(), corpo :: map()) ::
               {:ok, map()} | {:error, erro()}
 
   @doc "Módulo que faz as chamadas (o real ou o falso dos testes)."

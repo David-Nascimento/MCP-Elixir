@@ -15,30 +15,53 @@ defmodule ClientesMcp.Jira.HTTP do
 
   @impl true
   def get(config, caminho, params) do
-    requisicao =
-      Req.new(
+    config
+    |> requisicao(retry: :transient, max_retries: 1)
+    |> Req.get(url: caminho, params: params)
+    |> traduzir(config)
+  end
+
+  # POST NUNCA é repetido automaticamente (retry: false): se a resposta se
+  # perder no caminho, repetir poderia criar a mesma issue duas vezes.
+  @impl true
+  def post(config, caminho, corpo) do
+    config
+    |> requisicao(retry: false)
+    |> Req.post(url: caminho, json: corpo)
+    |> traduzir(config)
+  end
+
+  defp requisicao(config, opcoes) do
+    Req.new(
+      [
         base_url: config.url,
         auth: {:basic, "#{config.email}:#{config.token}"},
         receive_timeout: config.timeout_ms,
-        retry: :transient,
-        max_retries: 1,
         headers: [{"accept", "application/json"}, {"user-agent", "clientes_mcp/0.1"}]
-      )
+      ] ++ opcoes
+    )
+  end
 
-    case Req.get(requisicao, url: caminho, params: params) do
-      {:ok, %Req.Response{status: 200, body: %{} = corpo}} ->
+  defp traduzir(resposta, config) do
+    case resposta do
+      {:ok, %Req.Response{status: status, body: %{} = corpo}} when status in [200, 201] ->
         {:ok, corpo}
 
-      {:ok, %Req.Response{status: 200}} ->
+      {:ok, %Req.Response{status: status}} when status in [200, 201] ->
         {:error, "O Jira respondeu em um formato inesperado (não é JSON)."}
 
       {:ok, %Req.Response{status: 400, body: corpo}} ->
         {:error, "O Jira recusou o pedido: #{mensagens(corpo)}"}
 
-      {:ok, %Req.Response{status: status}} when status in [401, 403] ->
+      {:ok, %Req.Response{status: 401}} ->
         {:error,
-         "O Jira recusou o login (HTTP #{status}). Confira CLIENTES_MCP_JIRA_EMAIL " <>
+         "O Jira recusou o login (HTTP 401). Confira CLIENTES_MCP_JIRA_EMAIL " <>
            "e CLIENTES_MCP_JIRA_TOKEN no infra/.env."}
+
+      {:ok, %Req.Response{status: 403}} ->
+        {:error,
+         "O Jira recusou o pedido (HTTP 403): seu usuário não tem permissão para isso " <>
+           "neste projeto (para criar issue, é preciso a permissão \"Create issues\")."}
 
       {:ok, %Req.Response{status: 404}} ->
         {:error, :nao_encontrado}

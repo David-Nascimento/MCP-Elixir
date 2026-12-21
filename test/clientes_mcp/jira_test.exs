@@ -13,11 +13,11 @@ defmodule ClientesMcp.JiraTest do
     token: "token-de-teste",
     timeout_ms: 1_000
   }
-  @ctx %{cliente: Falso, config: @config}
+  @ctx %{cliente: Falso, config: @config, data_dir: nil}
 
   defp chamar(nome, args \\ %{}, ctx \\ @ctx), do: Jira.chamar(nome, args, ctx)
 
-  test "as 4 tools têm nome, descrição e inputSchema" do
+  test "as 5 tools têm nome, descrição e inputSchema" do
     tools = Jira.tools()
     assert Enum.map(tools, & &1["name"]) == Jira.nomes()
 
@@ -152,6 +152,126 @@ defmodule ClientesMcp.JiraTest do
                chamar("jira_comentarios", %{"chave" => "QA-1", "quantidade" => 1})
 
       assert {:erro, _} = chamar("jira_comentarios", %{"chave" => "QA-1", "quantidade" => 51})
+    end
+  end
+
+  describe "jira_criar_issue" do
+    @pedido %{
+      "projeto" => "kan",
+      "tipo" => "bug",
+      "resumo" => "Token JWT expõe a senha",
+      "descricao" => "Passos:\n1) login\n2) decodificar\n\nAuthorization: Bearer abc",
+      "impressao_digital" => "mcp-0123456789"
+    }
+
+    test "sem confirmar: só prévia, NADA é enviado ao Jira" do
+      assert {:ok, r} = chamar("jira_criar_issue", @pedido)
+      assert r.previa == true
+      assert r.criaria.projeto == "KAN"
+      assert r.criaria.tipo == "Bug"
+      assert r.criaria.rotulos == ["clientes-mcp", "mcp-0123456789"]
+      assert r.criaria.descricao =~ "Authorization: ***"
+      assert r.aviso =~ "NADA foi criado"
+      assert Process.get(:jira_falso_posts) == nil
+    end
+
+    test "confirmar: true cria uma vez, com o tipo resolvido e a descrição em ADF" do
+      assert {:ok, r} = chamar("jira_criar_issue", Map.put(@pedido, "confirmar", true))
+      assert r.criada == true
+      assert r.chave == "KAN-50"
+      assert r.link == "https://exemplo.atlassian.net/browse/KAN-50"
+
+      assert [%{"fields" => campos}] = Process.get(:jira_falso_posts)
+      assert campos["project"] == %{"key" => "KAN"}
+      assert campos["issuetype"] == %{"id" => "1002"}
+      assert campos["labels"] == ["clientes-mcp", "mcp-0123456789"]
+      assert %{"type" => "doc", "content" => [_, _]} = campos["description"]
+    end
+
+    test "tarefa usa o tipo Task quando o projeto está em inglês" do
+      Process.put(:jira_falso_tipos, ["Task", "Epic"])
+
+      assert {:ok, %{criaria: %{tipo: "Task"}}} =
+               chamar("jira_criar_issue", %{@pedido | "tipo" => "tarefa"})
+
+      assert {:erro, m} = chamar("jira_criar_issue", @pedido)
+      assert m =~ "Tipos disponíveis: Task, Epic"
+    end
+
+    test "não duplica: com issue aberta da mesma causa, devolve a existente" do
+      Process.put(:jira_falso_duplicata, "mcp-0123456789")
+
+      for confirmar <- [false, true] do
+        assert {:ok, r} = chamar("jira_criar_issue", Map.put(@pedido, "confirmar", confirmar))
+        assert r.ja_existe == true
+        assert r.chave == "KAN-7"
+      end
+
+      assert Process.get(:jira_falso_posts) == nil
+    end
+
+    test "só o booleano true confirma" do
+      for valor <- ["true", 1, "sim"] do
+        assert {:erro, m} = chamar("jira_criar_issue", Map.put(@pedido, "confirmar", valor))
+        assert m =~ "booleano"
+      end
+
+      assert Process.get(:jira_falso_posts) == nil
+    end
+
+    test "falha no POST: erro com orientação, e a trilha registra" do
+      dir = Path.join(System.tmp_dir!(), "jira_auditoria_#{System.unique_integer([:positive])}")
+      File.mkdir_p!(dir)
+      on_exit(fn -> File.rm_rf!(dir) end)
+      Process.put(:jira_falso, :post_falha)
+
+      ctx = %{@ctx | data_dir: dir}
+      assert {:erro, m} = chamar("jira_criar_issue", Map.put(@pedido, "confirmar", true), ctx)
+      assert m =~ "Repetir é seguro"
+
+      assert [%{"operacao" => "jira_criar_issue", "resultado" => "erro"}] =
+               ClientesMcp.Auditoria.ler(dir)
+    end
+
+    test "criação bem-sucedida vai para a trilha sem o texto da issue" do
+      dir = Path.join(System.tmp_dir!(), "jira_auditoria_#{System.unique_integer([:positive])}")
+      File.mkdir_p!(dir)
+      on_exit(fn -> File.rm_rf!(dir) end)
+
+      ctx = %{@ctx | data_dir: dir}
+      assert {:ok, _} = chamar("jira_criar_issue", Map.put(@pedido, "confirmar", true), ctx)
+
+      assert [%{"detalhes" => %{"chave" => "KAN-50", "projeto" => "KAN", "tipo" => "bug"}} = e] =
+               ClientesMcp.Auditoria.ler(dir)
+
+      refute inspect(e) =~ "Token JWT"
+    end
+
+    test "recusa entradas inválidas antes de chamar o Jira" do
+      Process.delete(:jira_falso_chamada)
+
+      for {campo, valor} <- [
+            {"projeto", "kan-1"},
+            {"projeto", "K"},
+            {"tipo", "epico"},
+            {"resumo", "   "},
+            {"resumo", String.duplicate("a", 256)},
+            {"descricao", String.duplicate("a", 10_001)},
+            {"impressao_digital", "abc"},
+            {"rotulos", ["com espaço"]},
+            {"rotulos", Enum.map(1..11, &"r#{&1}")}
+          ] do
+        assert {:erro, _} = chamar("jira_criar_issue", Map.put(@pedido, campo, valor)),
+               inspect({campo, valor})
+      end
+
+      assert Process.get(:jira_falso_chamada) == nil
+      assert {:invalido, _} = chamar("jira_criar_issue", %{"projeto" => "KAN"})
+    end
+
+    test "projeto inexistente" do
+      assert {:erro, m} = chamar("jira_criar_issue", %{@pedido | "projeto" => "XYZ"})
+      assert m =~ "Projeto XYZ não encontrado"
     end
   end
 end

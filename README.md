@@ -24,11 +24,13 @@ uma carteira de clientes. Projeto de estudo construído com o pacote
 | Tool | `jenkins_listar_jobs` | Jobs com a situação e o último build |
 | Tool | `jenkins_build` | Um build: resultado, duração, causa, totais de testes |
 | Tool | `jenkins_testes` | Relatório JUnit: totais e **só os testes que falharam** |
+| Tool | `jenkins_triagem` | Agrupa as falhas por causa e separa **ambiente** de **produto**, com a issue sugerida |
 | Tool | `jenkins_log` | Últimas linhas do log do build, com segredos mascarados |
 | Tool | `jira_status` | O Jira Cloud responde e o login funciona? |
 | Tool | `jira_buscar` | Busca issues por JQL (paginada) |
 | Tool | `jira_issue` | Uma issue com a descrição em texto simples |
 | Tool | `jira_comentarios` | Comentários mais recentes de uma issue |
+| Tool | `jira_criar_issue` | Cria Bug ou Tarefa: **prévia primeiro**, grava só com `confirmar: true`; não duplica |
 | Resource | `clientes://{id}` | Ficha do cliente em JSON, mascarada |
 | Resource | `privacidade://aviso` | Aviso de privacidade: finalidade, base legal, direitos |
 | Prompt | `resumo_clientes` | Pede à IA um resumo da carteira (dados mascarados) |
@@ -81,10 +83,36 @@ token*. Use o token, não a senha: ele pode ser revogado sem trocar a senha.
 O teste ponta a ponta inclui o Jenkins quando as 3 variáveis estão no ambiente
 ou no `infra/.env`; sem elas, essa parte é pulada.
 
-## Jira Cloud (só leitura)
+## Do teste que falhou ao Jira
 
-As 4 tools do Jira deixam a IA **ler** issues e comentários. Ela não cria,
-edita, comenta nem muda status. Exemplos de pedido: *"quais bugs abertos do
+O caminho completo, que a IA faz sozinha e você aprova no fim:
+
+1. `jenkins_triagem` lê o relatório JUnit do build e **agrupa as falhas pela
+   causa** (`ClientesMcp.Triagem`):
+   - **ambiente**: host não encontrado, conexão recusada, timeout, HTTP 502/503/504;
+   - **produto**: uma asserção que falhou (agrupada pelo arquivo e linha do teste);
+   - a falha "agregadora" do runner (`expected: <0> but was: <N>`) é descartada,
+     porque só repete as outras.
+2. Para cada causa, sugere a issue: **Tarefa** para ambiente, **Bug** para produto,
+   com resumo, testes afetados, erro (com segredos mascarados) e link do build.
+3. `jira_criar_issue` **sem** `confirmar` devolve a prévia; nada é gravado.
+4. Você aprova; a IA chama de novo com `confirmar: true` e a issue é criada.
+
+Cada causa tem uma **impressão digital** (`mcp-` + 10 caracteres de um SHA-256),
+gravada como rótulo na issue. Antes de criar, a tool procura uma issue **aberta**
+com esse rótulo: se existir, devolve a existente em vez de duplicar. Exemplo real:
+um ServeRest parado derrubou 72 testes, que viraram **1** Tarefa de ambiente; um
+teste de segurança que falhou contou 2 no Jenkins (cenário + runner) e virou **1** Bug.
+
+O `POST` de criação nunca é repetido automaticamente (`retry: false`), para não
+criar em dobro se a resposta se perder; repetir na mão é seguro graças à
+impressão digital. Toda criação fica na trilha de auditoria (projeto, chave e
+tipo, sem o texto da issue). O teste ponta a ponta só pede a **prévia**.
+
+## Jira Cloud
+
+As tools de leitura buscam issues e comentários; `jira_criar_issue` cria
+(sempre em duas etapas). Nenhuma tool edita, comenta ou muda status. Exemplos de pedido: *"quais bugs abertos do
 projeto QA estão sem responsável?"*, *"resume a QA-123 e os últimos comentários"*.
 
 Configuração (no `infra/.env`):
@@ -287,7 +315,8 @@ lib/
     ├── jira.ex                # tools do Jira Cloud (só leitura) + validação
     ├── jira/cliente.ex        # contrato (behaviour) do cliente do Jira
     ├── jira/http.ex           # cliente HTTP real do Jira (e-mail + API token)
-    ├── jira/adf.ex            # converte o texto rico (ADF) do Jira em texto simples
+    ├── jira/adf.ex            # converte ADF (texto rico do Jira) <-> texto simples
+    ├── triagem.ex             # agrupa falhas por causa: ambiente x produto
     └── segredos.ex            # mascara token/senha em textos que vão para a IA
 config/
 ├── config.exs                 # compilação: logs no stderr, padrões

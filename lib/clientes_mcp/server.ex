@@ -11,9 +11,10 @@ defmodule ClientesMcp.Server do
       `status_dataseed`, `listar_segmentos`, `gerar_massa`, `listar_massas`
     * **Tools do Jenkins**, só leitura (em `ClientesMcp.Jenkins`):
       `jenkins_status`, `jenkins_listar_jobs`, `jenkins_build`, `jenkins_testes`,
-      `jenkins_log`
-    * **Tools do Jira Cloud**, só leitura (em `ClientesMcp.Jira`):
-      `jira_status`, `jira_buscar`, `jira_issue`, `jira_comentarios`
+      `jenkins_triagem`, `jenkins_log`
+    * **Tools do Jira Cloud** (em `ClientesMcp.Jira`): `jira_status`,
+      `jira_buscar`, `jira_issue`, `jira_comentarios` e `jira_criar_issue`
+      (prévia + `confirmar: true`)
     * **Resources**: `clientes://{id}` e `privacidade://aviso`
     * **Prompts**: `resumo_clientes`
 
@@ -263,9 +264,9 @@ defmodule ClientesMcp.Server do
     responder(Jenkins.chamar(nome, args || %{}, Jenkins.contexto()), state)
   end
 
-  # Tools do Jira Cloud (só leitura): delegadas ao módulo ClientesMcp.Jira.
+  # Tools do Jira Cloud: delegadas ao módulo ClientesMcp.Jira.
   def handle_call_tool(nome, args, state) when nome in @jira do
-    responder(Jira.chamar(nome, args || %{}, Jira.contexto()), state)
+    responder(Jira.chamar(nome, args || %{}, Jira.contexto(state.data_dir)), state)
   end
 
   def handle_call_tool(nome, %{"id" => id} = args, state) when is_binary(id) do

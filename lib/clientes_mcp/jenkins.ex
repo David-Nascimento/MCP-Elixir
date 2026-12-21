@@ -9,6 +9,8 @@ defmodule ClientesMcp.Jenkins do
     * `jenkins_listar_jobs` — jobs e o resultado do último build de cada um
     * `jenkins_build` — detalhes de um build (número, último ou último que falhou)
     * `jenkins_testes` — totais do JUnit e **só os testes que falharam**
+    * `jenkins_triagem` — agrupa as falhas por causa, separa ambiente de
+      produto e sugere a issue a abrir (veja `ClientesMcp.Triagem`)
     * `jenkins_log` — as últimas linhas do log do build
 
   Decisões:
@@ -26,9 +28,9 @@ defmodule ClientesMcp.Jenkins do
   """
 
   alias ClientesMcp.Jenkins.Cliente
-  alias ClientesMcp.Segredos
+  alias ClientesMcp.{Segredos, Triagem}
 
-  @nomes ~w(jenkins_status jenkins_listar_jobs jenkins_build jenkins_testes jenkins_log)
+  @nomes ~w(jenkins_status jenkins_listar_jobs jenkins_build jenkins_testes jenkins_triagem jenkins_log)
   @padrao_job ~r/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/
   @apelidos %{
     "ultimo" => "lastBuild",
@@ -87,6 +89,14 @@ defmodule ClientesMcp.Jenkins do
         ["job"]
       ),
       tool(
+        "jenkins_triagem",
+        "Triagem de um build: agrupa os testes que falharam pela causa, diz se a causa é de " <>
+          "AMBIENTE (serviço fora do ar, DNS, timeout) ou de PRODUTO (asserção que falhou) e " <>
+          "sugere a issue para o Jira (Tarefa para ambiente, Bug para produto), com impressao_digital.",
+        %{"job" => job, "build" => build},
+        ["job"]
+      ),
+      tool(
         "jenkins_log",
         "Últimas linhas do log (console) de um build. Segredos aparentes são mascarados.",
         %{
@@ -118,7 +128,8 @@ defmodule ClientesMcp.Jenkins do
           {:ok, term()} | {:erro, String.t()} | {:invalido, String.t()}
   def chamar(nome, args, ctx) do
     cond do
-      nome in ~w(jenkins_build jenkins_testes jenkins_log) and not Map.has_key?(args, "job") ->
+      nome in ~w(jenkins_build jenkins_testes jenkins_triagem jenkins_log) and
+          not Map.has_key?(args, "job") ->
         {:invalido, "Informe o job (ex.: karate-api-tests)."}
 
       not Cliente.configurado?(ctx.config) ->
@@ -243,6 +254,47 @@ defmodule ClientesMcp.Jenkins do
     end
   end
 
+  defp executar("jenkins_triagem", args, ctx) do
+    with {:ok, job, ref} <- alvo(args),
+         {:ok, %{} = b} <-
+           ctx.cliente.get_json(ctx.config, "/job/#{job}/#{ref}/api/json",
+             tree: "number,result,building,url"
+           ) do
+      base = %{
+        job: job,
+        build: b["number"],
+        resultado: resultado(b["result"], b["building"]),
+        url: b["url"]
+      }
+
+      # O relatório é pedido pelo NÚMERO do build (não por "ultimo"), para não
+      # misturar dois builds se um novo terminar entre as duas chamadas.
+      caminho = "/job/#{job}/#{b["number"]}/testReport/api/json"
+
+      case ctx.cliente.get_json(ctx.config, caminho,
+             tree: "suites[cases[className,name,status,errorDetails]]"
+           ) do
+        {:ok, %{} = relatorio} ->
+          {:ok,
+           Map.merge(base, triagem(relatorio, %{job: job, build: b["number"], url: b["url"]}))}
+
+        {:error, :nao_encontrado} ->
+          {:ok,
+           Map.merge(base, %{
+             causas: 0,
+             grupos: [],
+             aviso:
+               "Este build não publicou relatório JUnit. Se ele falhou, a causa está no log: use jenkins_log."
+           })}
+
+        outro ->
+          traduzir_erro(outro, "o relatório do build #{descrever(args)}")
+      end
+    else
+      outro -> traduzir_erro(outro, "o build #{descrever(args)}")
+    end
+  end
+
   defp executar("jenkins_log", args, ctx) do
     with {:ok, job, ref} <- alvo(args),
          {:ok, linhas} <- validar_linhas(Map.get(args, "linhas", @linhas_padrao)),
@@ -268,6 +320,30 @@ defmodule ClientesMcp.Jenkins do
       {:invalido, _} = invalido -> invalido
       outro -> traduzir_erro(outro, "o build #{descrever(args)}")
     end
+  end
+
+  defp triagem(relatorio, origem) do
+    casos = for s <- relatorio["suites"] || [], c <- s["cases"] || [], do: c
+    {grupos, descartados} = Triagem.agrupar(casos)
+
+    %{
+      falhas_reais: Enum.sum_by(grupos, & &1.testes),
+      falhas_agregadoras_descartadas: descartados,
+      causas: length(grupos),
+      grupos:
+        Enum.map(grupos, fn g ->
+          g
+          |> Map.update!(:tipo, &Atom.to_string/1)
+          |> Map.put(:sugestao, Triagem.sugestao(g, origem))
+        end),
+      proximo_passo:
+        if(grupos == [],
+          do: "Nenhum teste falhou neste build.",
+          else:
+            "Para abrir no Jira: jira_criar_issue com a sugestao de cada grupo " <>
+              "(primeiro SEM confirmar, para mostrar a prévia ao usuário)."
+        )
+    }
   end
 
   # --- Validação ---

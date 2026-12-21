@@ -156,9 +156,9 @@ try do
   IO.puts("\nTools de leitura (com dados mascarados)")
 
   Checagem.ok!(
-    "tools/list tem 21 tools (8 clientes + 4 massa + 5 Jenkins + 4 Jira)",
+    "tools/list tem 23 tools (8 clientes + 4 massa + 6 Jenkins + 5 Jira)",
     MCP.Client.list_tools(client),
-    &(length(&1["tools"]) == 21)
+    &(length(&1["tools"]) == 23)
   )
 
   Checagem.ok!("list_clients: 3 clientes, e-mail mascarado", call.("list_clients", %{}), fn r ->
@@ -400,6 +400,12 @@ try do
           end
         )
 
+        Checagem.ok!(
+          "jenkins_triagem #{job} (agrupa por causa)",
+          call.("jenkins_triagem", %{"job" => job}),
+          fn r -> is_integer(Checagem.json(r)["causas"]) end
+        )
+
         # Com JUnit vem o relatório; sem JUnit vem um erro explicado. Os dois valem.
         Checagem.ok!(
           "jenkins_testes #{job} responde",
@@ -445,6 +451,19 @@ try do
         Checagem.ok!("jira_issue #{chave}", call.("jira_issue", %{"chave" => chave}), fn r ->
           Checagem.json(r)["chave"] == chave
         end)
+
+        # SÓ a prévia: o teste ponta a ponta nunca cria nada no seu Jira.
+        [projeto | _] = String.split(chave, "-")
+
+        Checagem.ok!(
+          "jira_criar_issue SEM confirmar -> só prévia (#{projeto})",
+          call.("jira_criar_issue", %{
+            "projeto" => projeto,
+            "tipo" => "tarefa",
+            "resumo" => "Prévia do teste ponta a ponta do ClientesMcp (não deve ser criada)"
+          }),
+          fn r -> Checagem.json(r)["previa"] == true end
+        )
 
         Checagem.ok!(
           "jira_comentarios #{chave}",
