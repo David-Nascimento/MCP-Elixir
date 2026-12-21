@@ -382,15 +382,13 @@ defmodule ClientesMcp.Massa do
 
   defp gravar(dir, massa, pedido, url, agora) do
     pasta = Path.join(dir, "massas")
-    # Data e hora com milissegundos: duas massas no mesmo segundo não se sobrescrevem.
+    # Data e hora com milissegundos no nome; se mesmo assim o nome já existir
+    # (duas massas no mesmo milissegundo), gravar_sem_sobrescrever/3 acrescenta -2, -3...
     carimbo =
       String.replace(agora, ~r/[^0-9]/, "") <>
         String.pad_leading("#{rem(System.os_time(:millisecond), 1000)}", 3, "0")
 
-    nome =
-      "#{pedido.segmento}_#{massa.registros}_seed#{pedido.seed}_#{carimbo}.#{pedido.formato}"
-
-    caminho = Path.join(pasta, nome)
+    base = Path.join(pasta, "#{pedido.segmento}_#{massa.registros}_seed#{pedido.seed}_#{carimbo}")
 
     conteudo =
       case pedido.formato do
@@ -412,10 +410,28 @@ defmodule ClientesMcp.Massa do
       end
 
     with :ok <- File.mkdir_p(pasta),
-         :ok <- File.write(caminho, conteudo) do
+         {:ok, caminho} <- gravar_sem_sobrescrever(base, pedido.formato, conteudo) do
       {:ok, Path.expand(caminho)}
     else
       {:error, motivo} -> {:error, "Não foi possível gravar a massa: #{inspect(motivo)}"}
+    end
+  end
+
+  # :exclusive faz o sistema operacional recusar (:eexist) se o arquivo já
+  # existir. Assim uma massa nunca apaga outra.
+  defp gravar_sem_sobrescrever(base, extensao, conteudo, tentativa \\ 1)
+
+  defp gravar_sem_sobrescrever(_base, _extensao, _conteudo, tentativa) when tentativa > 100,
+    do: {:error, :nomes_esgotados}
+
+  defp gravar_sem_sobrescrever(base, extensao, conteudo, tentativa) do
+    sufixo = if tentativa == 1, do: "", else: "-#{tentativa}"
+    caminho = "#{base}#{sufixo}.#{extensao}"
+
+    case File.write(caminho, conteudo, [:exclusive]) do
+      :ok -> {:ok, caminho}
+      {:error, :eexist} -> gravar_sem_sobrescrever(base, extensao, conteudo, tentativa + 1)
+      {:error, motivo} -> {:error, motivo}
     end
   end
 

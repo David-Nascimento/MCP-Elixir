@@ -59,7 +59,38 @@ case System.get_env("CLIENTES_MCP_DATASEED_URL") do
     :ok
 end
 
+# --- Jenkins (só leitura) ---
+case System.get_env("CLIENTES_MCP_JENKINS_URL") do
+  url when is_binary(url) and url != "" ->
+    url = String.trim(url)
+
+    unless String.starts_with?(url, ["http://", "https://"]) do
+      raise "CLIENTES_MCP_JENKINS_URL deve começar com http:// ou https://"
+    end
+
+    config :clientes_mcp, jenkins_url: String.trim_trailing(url, "/")
+
+  _ ->
+    :ok
+end
+
+# Usuário e API token: crie o token no Jenkins em
+# (seu usuário) > Security > API Token. Nunca coloque a senha aqui.
+for {variavel, chave} <- [
+      {"CLIENTES_MCP_JENKINS_USUARIO", :jenkins_usuario},
+      {"CLIENTES_MCP_JENKINS_TOKEN", :jenkins_token}
+    ] do
+  case System.get_env(variavel) do
+    valor when is_binary(valor) and valor != "" ->
+      config :clientes_mcp, [{chave, String.trim(valor)}]
+
+    _ ->
+      :ok
+  end
+end
+
 for {variavel, chave, minimo} <- [
+      {"CLIENTES_MCP_JENKINS_TIMEOUT_MS", :jenkins_timeout_ms, 1_000},
       {"CLIENTES_MCP_DATASEED_TIMEOUT_MS", :dataseed_timeout_ms, 1_000},
       {"CLIENTES_MCP_MAX_REGISTROS", :max_registros, 1}
     ] do

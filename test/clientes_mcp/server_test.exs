@@ -30,7 +30,9 @@ defmodule ClientesMcp.ServerTest do
   end
 
   describe "tools" do
-    test "anuncia as 8 tools de clientes e as 4 de massa, com inputSchema", %{state: state} do
+    test "anuncia as 8 tools de clientes, 4 de massa e 5 do Jenkins, com inputSchema", %{
+      state: state
+    } do
       assert {:ok, tools, nil, ^state} = Server.handle_list_tools(nil, state)
 
       nomes = Enum.map(tools, & &1["name"])
@@ -38,7 +40,7 @@ defmodule ClientesMcp.ServerTest do
       assert Enum.take(nomes, 8) ==
                ~w(list_clients get_client search_clients add_client update_client anonymize_client delete_client export_client_data)
 
-      assert length(nomes) == 12
+      assert length(nomes) == 17
 
       assert Enum.all?(tools, &(&1["inputSchema"]["type"] == "object"))
     end

@@ -200,4 +200,15 @@ defmodule ClientesMcp.MassaTest do
       assert decodificar(conteudo) == %{"massas" => []}
     end
   end
+
+  test "massas geradas no mesmo instante nunca se sobrescrevem", %{state: state} do
+    arquivos =
+      for _ <- 1..20 do
+        {:ok, conteudo, _} = chamar(state, "gerar_massa", %{"segmento" => "pf", "seed" => 1})
+        decodificar(conteudo)["arquivo"]
+      end
+
+    assert length(Enum.uniq(arquivos)) == 20
+    assert Enum.all?(arquivos, &File.exists?/1)
+  end
 end

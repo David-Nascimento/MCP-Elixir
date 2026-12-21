@@ -9,6 +9,9 @@ defmodule ClientesMcp.Server do
       `update_client`, `anonymize_client`, `delete_client`, `export_client_data`
     * **Tools de massa de dados** (via DataSeed, em `ClientesMcp.Massa`):
       `status_dataseed`, `listar_segmentos`, `gerar_massa`, `listar_massas`
+    * **Tools do Jenkins**, só leitura (em `ClientesMcp.Jenkins`):
+      `jenkins_status`, `jenkins_listar_jobs`, `jenkins_build`, `jenkins_testes`,
+      `jenkins_log`
     * **Resources**: `clientes://{id}` e `privacidade://aviso`
     * **Prompts**: `resumo_clientes`
 
@@ -39,7 +42,7 @@ defmodule ClientesMcp.Server do
 
   require Logger
 
-  alias ClientesMcp.{Armazenamento, Auditoria, Clientes, Exportacao, Massa, Privacidade}
+  alias ClientesMcp.{Armazenamento, Auditoria, Clientes, Exportacao, Jenkins, Massa, Privacidade}
 
   # Códigos de erro JSON-RPC usados pelo MCP.
   @invalid_params -32_602
@@ -164,6 +167,7 @@ defmodule ClientesMcp.Server do
 
   @nomes Enum.map(@tools, & &1["name"])
   @massa Massa.nomes()
+  @jenkins Jenkins.nomes()
 
   @aviso """
   # Aviso de privacidade — ClientesMcp
@@ -233,17 +237,18 @@ defmodule ClientesMcp.Server do
   @impl true
   def handle_list_tools(_cursor, state) do
     max = Application.get_env(:clientes_mcp, :max_registros, 200)
-    {:ok, @tools ++ Massa.tools(max), nil, state}
+    {:ok, @tools ++ Massa.tools(max) ++ Jenkins.tools(), nil, state}
   end
 
   # Tools de massa de dados: delegadas ao módulo ClientesMcp.Massa.
   @impl true
   def handle_call_tool(nome, args, state) when nome in @massa do
-    case Massa.chamar(nome, args || %{}, Massa.contexto(state.data_dir)) do
-      {:ok, resultado} -> {:ok, [json(resultado)], state}
-      {:erro, mensagem} -> erro_execucao(mensagem, state)
-      {:invalido, mensagem} -> {:error, @invalid_params, mensagem, state}
-    end
+    responder(Massa.chamar(nome, args || %{}, Massa.contexto(state.data_dir)), state)
+  end
+
+  # Tools do Jenkins (só leitura): delegadas ao módulo ClientesMcp.Jenkins.
+  def handle_call_tool(nome, args, state) when nome in @jenkins do
+    responder(Jenkins.chamar(nome, args || %{}, Jenkins.contexto()), state)
   end
 
   def handle_call_tool(nome, %{"id" => id} = args, state) when is_binary(id) do
@@ -504,6 +509,11 @@ defmodule ClientesMcp.Server do
   # --- Auxiliares ---
 
   defp json(dado), do: %{"type" => "text", "text" => Jason.encode!(dado)}
+
+  # Converte a resposta dos módulos de tools (Massa, Jenkins) no formato do SDK.
+  defp responder({:ok, resultado}, state), do: {:ok, [json(resultado)], state}
+  defp responder({:erro, mensagem}, state), do: erro_execucao(mensagem, state)
+  defp responder({:invalido, mensagem}, state), do: {:error, @invalid_params, mensagem, state}
 
   defp erro_execucao(mensagem, state) do
     {:ok, [%{"type" => "text", "text" => mensagem}], true, state}

@@ -20,6 +20,11 @@ uma carteira de clientes. Projeto de estudo construído com o pacote
 | Tool | `listar_segmentos` | Segmentos de massa disponíveis (pf, pj, cliente, pedido…) |
 | Tool | `gerar_massa` | Gera massa **fictícia** (`segmento`, `quantidade`, `formato` json/csv, `seed`…) e salva em arquivo |
 | Tool | `listar_massas` | Lista os arquivos de massa já gerados |
+| Tool | `jenkins_status` | O Jenkins está no ar e o login funciona? |
+| Tool | `jenkins_listar_jobs` | Jobs com a situação e o último build |
+| Tool | `jenkins_build` | Um build: resultado, duração, causa, totais de testes |
+| Tool | `jenkins_testes` | Relatório JUnit: totais e **só os testes que falharam** |
+| Tool | `jenkins_log` | Últimas linhas do log do build, com segredos mascarados |
 | Resource | `clientes://{id}` | Ficha do cliente em JSON, mascarada |
 | Resource | `privacidade://aviso` | Aviso de privacidade: finalidade, base legal, direitos |
 | Prompt | `resumo_clientes` | Pede à IA um resumo da carteira (dados mascarados) |
@@ -44,6 +49,33 @@ Nos testes automatizados (`mix test`) a API é trocada por um falso
 (`test/support/data_seed_falso.ex`), então eles rodam sem internet. O teste
 ponta a ponta (`scripts/test_mcp_client.exs`) fala com o DataSeed de verdade;
 para pular essa parte: `set CLIENTES_MCP_E2E_SEM_INTERNET=1`.
+
+## Jenkins (só leitura)
+
+As 5 tools do Jenkins deixam a IA **ver** jobs, builds, testes que falharam e o
+fim do log. Ela não consegue disparar, parar nem apagar nada. Exemplos de pedido:
+*"como está a esteira?"*, *"por que o ruby-e2e-tests falhou?"*.
+
+Configuração (no `infra/.env`):
+
+```
+CLIENTES_MCP_JENKINS_URL=http://localhost:8080
+CLIENTES_MCP_JENKINS_USUARIO=admin
+CLIENTES_MCP_JENKINS_TOKEN=<API token>
+```
+
+Crie o token no Jenkins: seu usuário > **Security** > **API Token** > *Add new
+token*. Use o token, não a senha: ele pode ser revogado sem trocar a senha.
+
+- O build pode ser um número ou `ultimo` (padrão), `ultimo_falho`, `ultimo_sucesso`.
+- O nome do job é validado (letras, números, `.`, `_`, `-`) antes de montar a URL.
+- `jenkins_testes` devolve no máximo 20 falhas, com o erro cortado em 500 caracteres.
+- `jenkins_log` devolve até 500 linhas do fim do log (padrão 100) e mascara
+  valores como `token=...`, `password: ...` e `Authorization: ...`.
+- Sem as 3 variáveis, as tools respondem "Jenkins não configurado".
+
+O teste ponta a ponta inclui o Jenkins quando as 3 variáveis estão no ambiente
+ou no `infra/.env`; sem elas, essa parte é pulada.
 
 ## LGPD em uma frase
 
@@ -176,6 +208,10 @@ copy infra\.env.example infra\.env
 | `CLIENTES_MCP_DATASEED_URL` | `https://dataseed.onrender.com` | API que gera a massa de dados |
 | `CLIENTES_MCP_DATASEED_TIMEOUT_MS` | `90000` | Espera máxima pela resposta do DataSeed |
 | `CLIENTES_MCP_MAX_REGISTROS` | `200` | Máximo de registros por `gerar_massa` |
+| `CLIENTES_MCP_JENKINS_URL` | — | Endereço do Jenkins (ex.: `http://localhost:8080`) |
+| `CLIENTES_MCP_JENKINS_USUARIO` | — | Usuário do Jenkins |
+| `CLIENTES_MCP_JENKINS_TOKEN` | — | API token do usuário (nunca a senha) |
+| `CLIENTES_MCP_JENKINS_TIMEOUT_MS` | `15000` | Espera máxima por resposta do Jenkins |
 | `RELEASE_DISTRIBUTION` | — | `none` desliga a distribuição Erlang (não usada via stdio) |
 
 O `infra/.env` nunca vai para o Git; o modelo versionado é o `infra/.env.example`.
@@ -210,7 +246,10 @@ lib/
     ├── exportacao.ex          # acesso/portabilidade: arquivo local do titular
     ├── massa.ex               # tools de massa de dados (validação + arquivo)
     ├── data_seed.ex           # contrato (behaviour) do cliente do DataSeed
-    └── data_seed/http.ex      # cliente HTTP real do DataSeed (Req)
+    ├── data_seed/http.ex      # cliente HTTP real do DataSeed (Req)
+    ├── jenkins.ex             # tools do Jenkins (só leitura) + validação
+    ├── jenkins/cliente.ex     # contrato (behaviour) do cliente do Jenkins
+    └── jenkins/http.ex        # cliente HTTP real do Jenkins (usuário + token)
 config/
 ├── config.exs                 # compilação: logs no stderr, padrões
 └── runtime.exs                # subida: lê variáveis de ambiente
@@ -219,6 +258,7 @@ infra/                         # ambiente e execução (.env, start_server, Clau
 scripts/test_mcp_client.exs    # teste ponta a ponta (pasta de dados temporária)
 test/                          # testes unitários e doctests
 test/support/data_seed_falso.ex # DataSeed falso: os testes rodam sem internet
+test/support/jenkins_falso.ex   # Jenkins falso: os testes rodam sem Jenkins
 ```
 
 ## Dois tipos de erro no MCP

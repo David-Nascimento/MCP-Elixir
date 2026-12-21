@@ -51,11 +51,36 @@ mix_args = ["clientes_mcp.server", "--no-compile", "--no-deps-check"]
 pasta_teste =
   Path.join(System.tmp_dir!(), "clientes_mcp_e2e_#{System.unique_integer([:positive])}")
 
-env = [
-  {"CLIENTES_MCP_DATA_DIR", pasta_teste},
-  {"CLIENTES_MCP_DADOS_EXEMPLO", "true"},
-  {"CLIENTES_MCP_LOG_LEVEL", "warning"}
-]
+# Jenkins: usa as variáveis do ambiente ou, se faltarem, as do infra/.env.
+# Só as CLIENTES_MCP_JENKINS_*; o token nunca é impresso.
+jenkins_env =
+  for nome <- ~w(CLIENTES_MCP_JENKINS_URL CLIENTES_MCP_JENKINS_USUARIO CLIENTES_MCP_JENKINS_TOKEN),
+      into: %{} do
+    do_arquivo =
+      case File.read("infra/.env") do
+        {:ok, conteudo} ->
+          Enum.find_value(String.split(conteudo, ~r/\r?\n/), fn linha ->
+            case String.split(String.trim(linha), "=", parts: 2) do
+              [^nome, valor] when valor != "" -> String.trim(valor)
+              _ -> nil
+            end
+          end)
+
+        _ ->
+          nil
+      end
+
+    {nome, System.get_env(nome) || do_arquivo}
+  end
+
+jenkins_configurado? = Enum.all?(jenkins_env, fn {_, v} -> is_binary(v) and v != "" end)
+
+env =
+  [
+    {"CLIENTES_MCP_DATA_DIR", pasta_teste},
+    {"CLIENTES_MCP_DADOS_EXEMPLO", "true"},
+    {"CLIENTES_MCP_LOG_LEVEL", "warning"}
+  ] ++ if(jenkins_configurado?, do: Map.to_list(jenkins_env), else: [])
 
 defmodule Checagem do
   # (Um módulo definido no próprio script não pode ser importado com `import`
@@ -64,7 +89,16 @@ defmodule Checagem do
 
   # Confere um resultado; se falhar, mostra o erro e encerra com código 1.
   def ok!(descricao, {:ok, resultado}, validar) do
-    if validar.(resultado) do
+    # Se a validação quebrar (ex.: veio uma mensagem de erro em vez de JSON),
+    # conta como falha e mostra a resposta, em vez de derrubar o script.
+    valido =
+      try do
+        validar.(resultado)
+      rescue
+        _ -> false
+      end
+
+    if valido do
       IO.puts("  [OK]    #{descricao}")
       resultado
     else
@@ -112,9 +146,9 @@ try do
   IO.puts("\nTools de leitura (com dados mascarados)")
 
   Checagem.ok!(
-    "tools/list tem 12 tools (8 de clientes + 4 de massa)",
+    "tools/list tem 17 tools (8 de clientes + 4 de massa + 5 do Jenkins)",
     MCP.Client.list_tools(client),
-    &(length(&1["tools"]) == 12)
+    &(length(&1["tools"]) == 17)
   )
 
   Checagem.ok!("list_clients: 3 clientes, e-mail mascarado", call.("list_clients", %{}), fn r ->
@@ -317,6 +351,63 @@ try do
       fn trilha ->
         Enum.count(trilha, &(&1["operacao"] == "gerar_massa" and &1["resultado"] == "ok")) == 3
       end
+    )
+  end
+
+  # Jenkins (só leitura): roda se URL, usuário e token estiverem definidos.
+  if jenkins_configurado? do
+    IO.puts("\nJenkins (#{jenkins_env["CLIENTES_MCP_JENKINS_URL"]})")
+
+    Checagem.ok!("jenkins_status", call.("jenkins_status", %{}), fn r ->
+      Checagem.json(r)["status"] == "no ar"
+    end)
+
+    jobs =
+      Checagem.ok!("jenkins_listar_jobs", call.("jenkins_listar_jobs", %{}), fn r ->
+        Checagem.json(r)["total"] >= 1
+      end)
+      |> Checagem.json()
+      |> Map.fetch!("jobs")
+
+    case Enum.find(jobs, & &1["ultimo_build"]) do
+      nil ->
+        IO.puts("  [aviso] nenhum job tem build ainda: rode um no Jenkins para testar o resto")
+
+      %{"nome" => job} ->
+        Checagem.ok!(
+          "jenkins_build #{job} (último)",
+          call.("jenkins_build", %{"job" => job}),
+          fn r ->
+            is_integer(Checagem.json(r)["numero"])
+          end
+        )
+
+        Checagem.ok!(
+          "jenkins_log #{job} (10 linhas)",
+          call.("jenkins_log", %{"job" => job, "linhas" => 10}),
+          fn r ->
+            Checagem.json(r)["linhas_mostradas"] in 1..10
+          end
+        )
+
+        # Com JUnit vem o relatório; sem JUnit vem um erro explicado. Os dois valem.
+        Checagem.ok!(
+          "jenkins_testes #{job} responde",
+          call.("jenkins_testes", %{"job" => job}),
+          fn r ->
+            r["isError"] == true or is_integer(Checagem.json(r)["passaram"])
+          end
+        )
+    end
+
+    Checagem.ok!(
+      "jenkins_build com nome perigoso -> recusado",
+      call.("jenkins_build", %{"job" => "../script"}),
+      &(&1["isError"] == true)
+    )
+  else
+    IO.puts(
+      "\nJenkins: pulado (defina CLIENTES_MCP_JENKINS_URL, _USUARIO e _TOKEN no infra/.env)"
     )
   end
 
