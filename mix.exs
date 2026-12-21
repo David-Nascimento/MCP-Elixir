@@ -22,10 +22,14 @@ defmodule ClientesMcp.MixProject do
   # Também é chamado pelo hook .githooks/pre-push antes de cada `git push`.
   defp aliases do
     [
+      # A ordem importa: "hex.audit" vem ANTES de "compile". O compile poda os
+      # caminhos de código (opção :prune_code_paths, ligada por padrão) e tira
+      # o Hex, que é um archive e não uma dependência; depois dele, a tarefa
+      # hex.audit não é mais encontrada.
       ci: [
         "format --check-formatted",
-        "compile --force --warnings-as-errors",
         "hex.audit",
+        "compile --force --warnings-as-errors",
         "test"
       ]
     ]
