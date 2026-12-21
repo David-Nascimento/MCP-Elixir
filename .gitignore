@@ -1,24 +1,39 @@
-# The directory Mix will write compiled artifacts to.
+# --- Build e dependências (gerados pelo Mix) ---
 /_build/
-
-# If you run "mix test --cover", coverage assets end up here.
-/cover/
-
-# The directory Mix downloads your dependencies sources to.
 /deps/
-
-# Where third-party dependencies like ExDoc output generated docs.
+/cover/
 /doc/
-
-# Temporary files, for example, from tests.
-/tmp/
-
-# If the VM crashes, it generates a dump, let's ignore it too.
+*.ez
 erl_crash.dump
 
-# Also ignore archive artifacts (built via "mix archive.build").
-*.ez
-
-# Ignore package tarball (built via "mix hex.build").
+# Arquivos temporários do Mix/Elixir
+/tmp/
+.fetch
 clientes_mcp-*.tar
 
+# --- Ambiente e segredos ---
+# Variáveis locais ficam em infra/.env; o modelo versionado é infra/.env.example.
+.env
+.env.*
+!.env.example
+infra/.env
+infra/.env.*
+!infra/.env.example
+
+# --- Editores e IDEs ---
+.idea/
+*.iml
+.vscode/
+.elixir_ls/
+.lexical/
+.expert/
+
+# --- Sistema operacional ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Saídas de diagnóstico ---
+*.log
+scripts/diag_output.txt
+validacao_*.txt

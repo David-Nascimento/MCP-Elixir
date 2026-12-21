@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "clientes-mcp": {
+      "command": "E:\\Projetos\\dev\\clientes_mcp\\infra\\start_server.bat",
+      "args": []
+    }
+  }
+}

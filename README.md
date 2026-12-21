@@ -1,45 +1,206 @@
-# elixir-mcp — ClientesMcp
+# ClientesMcp
 
-Servidor [MCP (Model Context Protocol)](https://modelcontextprotocol.io) escrito em Elixir com o [`mcp_elixir_sdk`](https://hex.pm/packages/mcp_elixir_sdk), usando transporte **stdio**.
+Servidor **MCP (Model Context Protocol)** em Elixir, via **stdio**, que gerencia
+uma carteira de clientes. Projeto de estudo construído com o pacote
+[`mcp_elixir_sdk`](https://hex.pm/packages/mcp_elixir_sdk).
 
-## Ferramentas expostas
+## O que o servidor oferece
 
-| Ferramenta     | Descrição                              |
-| -------------- | -------------------------------------- |
-| `list_clients` | Lista todos os clientes cadastrados (JSON) |
+| Tipo | Nome | O que faz |
+|---|---|---|
+| Tool | `list_clients` | Lista os clientes (e-mail e CPF mascarados) |
+| Tool | `get_client` | Busca por `id`. Inexistente → `isError: true` |
+| Tool | `search_clients` | Pesquisa por parte do nome ou e-mail (`query`) |
+| Tool | `add_client` | Cadastra (`name`, `email`, `cpf` opcional) **só com `consentimento: true`** |
+| Tool | `update_client` | Corrige nome e/ou e-mail (LGPD Art. 18, III) |
+| Tool | `anonymize_client` | Anonimiza de forma irreversível (Art. 18, IV); exige `confirmar: true` |
+| Tool | `delete_client` | Elimina de forma irreversível (Art. 18, VI e IX); exige `confirmar: true` |
+| Tool | `export_client_data` | Gera arquivo **local** com todos os dados do titular (Art. 18, II e V) |
+| Resource | `clientes://{id}` | Ficha do cliente em JSON, mascarada |
+| Resource | `privacidade://aviso` | Aviso de privacidade: finalidade, base legal, direitos |
+| Prompt | `resumo_clientes` | Pede à IA um resumo da carteira (dados mascarados) |
+
+## LGPD em uma frase
+
+**Tudo o que uma tool devolve vai para o modelo de IA**, então o servidor só
+devolve dados mascarados; os dados completos ficam no seu computador. Detalhes,
+mapa de artigos e o que depende da organização: [`docs/LGPD.md`](docs/LGPD.md).
+
+## Requisitos
+
+- Elixir 1.19+ e Erlang/OTP 26+
+
+## Como rodar
+
+```bash
+mix deps.get
+mix test                              # testes unitários + doctests
+mix run scripts/test_mcp_client.exs   # teste ponta a ponta (cliente + servidor)
+```
+
+O teste ponta a ponta usa uma pasta de dados temporária (apagada no fim),
+imprime uma linha `[OK]` por checagem e termina com
+`OK: todas as checagens passaram.`
+
+Para subir só o servidor:
+
+```bash
+mix clientes_mcp.server
+```
+
+> Prefira a tarefa `mix clientes_mcp.server` a `mix run -e "ClientesMcp.Stdio.run()"`
+> quando outro programa for abrir o servidor: a linha de comando fica sem aspas nem
+> parênteses, que cada shell e cada cliente MCP tratam de um jeito.
+
+## Testar no MCP Inspector (ferramenta oficial)
+
+Interface web:
+
+```bash
+npx @modelcontextprotocol/inspector cmd.exe /c mix clientes_mcp.server --no-compile --no-deps-check
+```
+
+Modo linha de comando (exemplo):
+
+```bash
+npx @modelcontextprotocol/inspector --cli cmd.exe /c mix clientes_mcp.server --no-compile --no-deps-check --method tools/list
+```
+
+Rode `mix compile` antes: com `--no-compile --no-deps-check` o servidor sobe
+rápido e o Mix não escreve nada no stdout.
+
+## Release (executável sem precisar do Elixir instalado)
+
+```bash
+# Windows (cmd)
+set MIX_ENV=prod
+mix release
+
+# Linux/macOS
+MIX_ENV=prod mix release
+```
+
+O servidor fica em `_build/prod/rel/clientes_mcp/` e sobe com:
+
+```bash
+_build\prod\rel\clientes_mcp\bin\clientes_mcp.bat eval "ClientesMcp.Stdio.run()"   # Windows
+_build/prod/rel/clientes_mcp/bin/clientes_mcp eval "ClientesMcp.Stdio.run()"       # Linux/macOS
+```
+
+A release é gerada para o sistema em que você roda o comando.
+
+## Usar no Claude Desktop (ou outro cliente MCP)
+
+A forma recomendada é apontar para o script de `infra/`, que carrega o
+`infra/.env` e usa a release (ou o Mix, se não houver release):
+
+```json
+{
+  "mcpServers": {
+    "clientes-mcp": {
+      "command": "E:\\Projetos\\dev\\clientes_mcp\\infra\\start_server.bat",
+      "args": []
+    }
+  }
+}
+```
+
+Depois de reiniciar o Claude Desktop, experimente: *"liste meus clientes"*,
+*"cadastre a Ana Lima, ana@email.com, ela consentiu"* ou *"gere a exportação dos
+dados do cliente 1"*.
+
+## Configuração e ambiente
+
+Tudo o que é de ambiente fica em [`infra/`](infra/README.md):
+
+```
+copy infra\.env.example infra\.env
+```
+
+| Variável | Padrão | O que faz |
+|---|---|---|
+| `CLIENTES_MCP_LOG_LEVEL` | `info` | Nível de log no stderr (`debug` … `error`) |
+| `CLIENTES_MCP_DATA_DIR` | `%LOCALAPPDATA%\clientes_mcp` | Dados, trilha de auditoria e exportações |
+| `CLIENTES_MCP_DADOS_EXEMPLO` | `true` | Cria 3 clientes fictícios se a pasta estiver vazia |
+| `CLIENTES_MCP_CONTROLADOR` | — | Nome do controlador (LGPD) nas exportações |
+| `RELEASE_DISTRIBUTION` | — | `none` desliga a distribuição Erlang (não usada via stdio) |
+
+O `infra/.env` nunca vai para o Git; o modelo versionado é o `infra/.env.example`.
+
+## Sanitização das entradas
+
+Tudo o que chega pelas tools e pelo prompt passa por `ClientesMcp.Clientes.sanitizar/1`:
+
+- recusa texto que não é UTF-8 válido;
+- remove caracteres de controle e invisíveis (`\n`, `\t`, `\u0000`, `\u200B`…);
+- junta espaços repetidos e tira os das pontas;
+- limita tamanhos: nome 100, e-mail 254, busca 100, foco do prompt 200;
+- limita a carteira a 1.000 clientes (evita encher a memória);
+- e-mail é normalizado para minúsculas e validado.
+
+Os mesmos limites aparecem no `inputSchema` das tools (`maxLength`), para o
+cliente já saber deles. O CPF é validado pelos dígitos verificadores.
 
 ## Estrutura
 
 ```
 lib/
-  clientes_mcp/
-    application.ex   # aplicação OTP
-    server.ex        # handler MCP (tools)
-    stdio.ex         # inicia o servidor via stdio
-scripts/
-  test_mcp_client.exs  # cliente MCP de teste
-test/
+├── clientes_mcp.ex            # documentação do projeto
+└── clientes_mcp/
+    ├── application.ex         # Application OTP (ClientesMcp.Supervisor)
+    ├── stdio.ex               # ponto de entrada stdio + child spec supervisionado
+    ├── server.ex              # handler MCP: tools, resources, prompts
+    ├── clientes.ex            # regras de negócio + sanitização (funções puras)
+    ├── privacidade.ex         # LGPD: máscaras, CPF, visão pública
+    ├── armazenamento.ex       # persistência local em JSON (gravação atômica)
+    ├── auditoria.ex           # trilha de auditoria sem dados pessoais
+    └── exportacao.ex          # acesso/portabilidade: arquivo local do titular
+config/
+├── config.exs                 # compilação: logs no stderr, padrões
+└── runtime.exs                # subida: lê variáveis de ambiente
+docs/LGPD.md                   # mapa LGPD x código e o que é organizacional
+infra/                         # ambiente e execução (.env, start_server, Claude Desktop)
+scripts/test_mcp_client.exs    # teste ponta a ponta (pasta de dados temporária)
+test/                          # testes unitários e doctests
 ```
 
-## Como rodar
+## Dois tipos de erro no MCP
 
-Requer Elixir `~> 1.19`.
+- **Erro de protocolo** (`{:error, codigo, mensagem, state}`): o pedido é inválido,
+  como uma tool inexistente ou um argumento faltando. Código `-32602` (parâmetros
+  inválidos) ou `-32002` (resource não encontrado).
+- **Erro de execução** (`{:ok, conteudo, true, state}` → `isError: true`): a tool
+  rodou, mas não deu certo, como um cliente não encontrado. A IA lê a mensagem e
+  pode reagir.
 
-```bash
-mix deps.get
-mix run --no-halt -e "ClientesMcp.Stdio.run()"
-```
+## Lições aprendidas
 
-### Testar com o cliente de exemplo
-
-```bash
-mix run scripts/test_mcp_client.exs
-```
-
-> O script usa `cmd.exe` para iniciar o servidor (Windows).
+- **stdout é exclusivo do protocolo.** Logs vão para o stderr (`config/config.exs`).
+- **No Windows, um cliente Erlang/Elixir não fala por stdio com um processo aberto via
+  `cmd.exe`.** Foi a causa do timeout original: o script de teste abria o servidor com
+  `cmd.exe /c mix ...` por um `Port` do Erlang, e nada chegava ao servidor (nem um eco
+  simples funcionou). Abrindo o `erl.exe` direto funciona, e é o que o
+  `scripts/test_mcp_client.exs` faz no Windows. Clientes em Node, como o Claude Desktop
+  e o MCP Inspector, funcionam normalmente com `cmd.exe /c mix clientes_mcp.server`
+  (testado no Windows).
+- **UTF-8 explícito** no stdin/stdout (`:io.setopts/2`) para acentos como em "João".
+- **Encerrar ao fechar o stdin** evita processos `erl.exe` órfãos.
+- **O `{:req, ...}` é necessário** mesmo usando só stdio: o SDK usa `%Req.Response{}`
+  em um dos transportes HTTP e não compila sem ele. Mantenha `mint`/`hpax`
+  atualizados com `mix deps.update mint hpax`.
 
 ## Referências
 
-- [Documentação do Elixir](https://hexdocs.pm/elixir/)
-- [Mix](https://hexdocs.pm/mix/)
-- [Erlang/OTP — Design Principles](https://www.erlang.org/doc/system/design_principles.html)
+- Especificação MCP: https://modelcontextprotocol.io/specification
+- MCP Inspector: https://modelcontextprotocol.io/docs/tools/inspector
+- Elixir: Application https://hexdocs.pm/elixir/Application.html ·
+  Supervisor https://hexdocs.pm/elixir/Supervisor.html ·
+  GenServer https://hexdocs.pm/elixir/GenServer.html ·
+  Port https://hexdocs.pm/elixir/Port.html
+- Mix: `mix run` https://hexdocs.pm/mix/Mix.Tasks.Run.html ·
+  `mix release` https://hexdocs.pm/mix/Mix.Tasks.Release.html
+- Config em tempo de execução (`runtime.exs`): https://hexdocs.pm/elixir/Config.html e https://hexdocs.pm/mix/Mix.Tasks.Release.html#module-runtime-configuration
+- Regex e classes Unicode (`\p{Cc}`): https://hexdocs.pm/elixir/Regex.html
+- ExUnit e doctests: https://hexdocs.pm/ex_unit/ExUnit.DocTest.html
+- Erlang: `io:setopts/2` https://www.erlang.org/doc/apps/stdlib/io.html#setopts/2 ·
+  `open_port/2` https://www.erlang.org/doc/apps/erts/erlang.html#open_port/2
