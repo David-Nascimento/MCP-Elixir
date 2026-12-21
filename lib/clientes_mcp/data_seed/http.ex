@@ -2,9 +2,7 @@ defmodule ClientesMcp.DataSeed.HTTP do
   @moduledoc """
   Cliente HTTP real do DataSeed, feito com `Req`.
 
-    * Timeout longo (`CLIENTES_MCP_DATASEED_TIMEOUT_MS`): serviços gratuitos podem
-      estar "dormindo" e levar perto de 1 minuto para responder a primeira
-      chamada.
+    * Timeout configurável (`CLIENTES_MCP_DATASEED_TIMEOUT_MS`, padrão 20 s).
     * O `Req` repete sozinho erros transitórios (503, timeout de conexão...).
     * Erros viram mensagens em português, prontas para a IA mostrar.
   """
@@ -42,8 +40,7 @@ defmodule ClientesMcp.DataSeed.HTTP do
 
       {:error, %Req.TransportError{reason: :timeout}} ->
         {:error,
-         "O DataSeed não respondeu em #{div(config.timeout_ms, 1000)} s. " <>
-           "Se ele estava hibernando, tente de novo em instantes."}
+         "O DataSeed não respondeu em #{div(config.timeout_ms, 1000)} s. Tente de novo em instantes."}
 
       {:error, erro} ->
         {:error,

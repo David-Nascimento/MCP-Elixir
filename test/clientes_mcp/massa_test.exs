@@ -24,7 +24,7 @@ defmodule ClientesMcp.MassaTest do
           do: assert(nome in nomes)
 
       gerar = Enum.find(tools, &(&1["name"] == "gerar_massa"))
-      assert gerar["inputSchema"]["properties"]["quantidade"]["maximum"] == 200
+      assert gerar["inputSchema"]["properties"]["quantidade"]["maximum"] == 100
       assert "cliente" in gerar["inputSchema"]["properties"]["segmento"]["enum"]
     end
   end
@@ -33,7 +33,7 @@ defmodule ClientesMcp.MassaTest do
     test "no ar", %{state: state} do
       assert {:ok, conteudo, ^state} = chamar(state, "status_dataseed")
 
-      assert %{"status" => "no ar", "url" => "https://dataseed.onrender.com"} =
+      assert %{"status" => "no ar", "url" => "https://dataseed.nascimento-dev.workers.dev"} =
                decodificar(conteudo)
     end
 
@@ -49,8 +49,8 @@ defmodule ClientesMcp.MassaTest do
     assert {:ok, conteudo, ^state} = chamar(state, "listar_segmentos")
     resultado = decodificar(conteudo)
     assert "cartao" in resultado["segmentos"]
-    assert resultado["max_registros_api"] == 200
-    assert resultado["max_registros_servidor"] == 200
+    assert resultado["max_registros_api"] == 100
+    assert resultado["max_registros_servidor"] == 100
     refute Map.has_key?(resultado["parametros_da_api"], "mode")
   end
 
@@ -210,5 +210,16 @@ defmodule ClientesMcp.MassaTest do
 
     assert length(Enum.uniq(arquivos)) == 20
     assert Enum.all?(arquivos, &File.exists?/1)
+  end
+
+  test "se o DataSeed devolver menos do que o pedido, a resposta avisa", %{state: state} do
+    Process.put(:dataseed_falso, :corta)
+
+    {:ok, conteudo, _} =
+      chamar(state, "gerar_massa", %{"segmento" => "pf", "quantidade" => 5, "seed" => 1})
+
+    r = decodificar(conteudo)
+    assert r["registros"] == 2
+    assert r["incompleta"] =~ "Pedido de 5, mas o DataSeed devolveu 2"
   end
 end

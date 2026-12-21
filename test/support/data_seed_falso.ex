@@ -28,10 +28,10 @@ defmodule ClientesMcp.DataSeed.Falso do
          "nome" => "DataSeed",
          "status" => "ok",
          "segments" => ClientesMcp.DataSeed.segmentos(),
-         "max_count" => 200,
+         "max_count" => 100,
          "params" => %{
            "segment" => Enum.join(ClientesMcp.DataSeed.segmentos(), "|"),
-           "count" => "1..200",
+           "count" => "1..100",
            "format" => "json|csv",
            "mode" => "simple|advanced",
            "seed" => "opcional (reprodutibilidade)"
@@ -48,7 +48,12 @@ defmodule ClientesMcp.DataSeed.Falso do
       if Process.get(:dataseed_falso) == :recusa do
         {:error, "O DataSeed recusou o pedido (HTTP 400): Locale \"xx\" não é suportado."}
       else
-        quantidade = Keyword.fetch!(params, :count)
+        # :corta imita o DataSeed real, que corta em silêncio acima do limite.
+        quantidade =
+          if Process.get(:dataseed_falso) == :corta,
+            do: min(Keyword.fetch!(params, :count), 2),
+            else: Keyword.fetch!(params, :count)
+
         seed = Keyword.fetch!(params, :seed)
         registros = for i <- 1..quantidade, do: registro(params[:segment], seed, i)
 

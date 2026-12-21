@@ -135,8 +135,7 @@ IO.puts("Pasta de dados temporária: #{pasta_teste}")
     transport: {MCP.Transport.Stdio, command: command, args: args, env: env},
     client_info: %{name: "clientes-mcp-test", version: "1.0.0"},
     # A subida de uma VM Erlang no Windows pode passar de 5 s.
-    # 120 s: o DataSeed (massa de dados) pode estar hibernando e levar
-    # perto de 1 minuto para responder a primeira chamada.
+    # 120 s: folga para serviços externos lentos (DataSeed, Jenkins, Jira).
     request_timeout: 120_000
   )
 
@@ -304,9 +303,7 @@ try do
   if System.get_env("CLIENTES_MCP_E2E_SEM_INTERNET") == "1" do
     IO.puts("\nMassa de dados: pulada (CLIENTES_MCP_E2E_SEM_INTERNET=1)")
   else
-    IO.puts(
-      "\nMassa de dados (DataSeed no ar; a 1ª chamada pode demorar se ele estiver hibernando)"
-    )
+    IO.puts("\nMassa de dados (DataSeed no ar)")
 
     Checagem.ok!("status_dataseed", call.("status_dataseed", %{}), fn r ->
       Checagem.json(r)["status"] == "no ar"

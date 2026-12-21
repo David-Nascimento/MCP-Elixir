@@ -20,14 +20,13 @@ config :clientes_mcp, data_dir: nil, dados_exemplo: true, controlador: nil
 
 # Massa de dados (API do DataSeed).
 #   dataseed_url:        endereço da API
-#   dataseed_timeout_ms: tempo máximo por chamada; serviços gratuitos podem
-#                        "dormir" e levar perto de 1 minuto na primeira chamada
-#   max_registros:       limite por massa (o mesmo do DataSeed no ar)
+#   dataseed_timeout_ms: tempo máximo por chamada
+#   max_registros:       limite por massa (o mesmo do DataSeed no ar: 100)
 #   dataseed_cliente:    quem faz as chamadas (os testes usam um falso)
 config :clientes_mcp,
-  dataseed_url: "https://dataseed.onrender.com",
-  dataseed_timeout_ms: 90_000,
-  max_registros: 200,
+  dataseed_url: "https://dataseed.nascimento-dev.workers.dev",
+  dataseed_timeout_ms: 20_000,
+  max_registros: 100,
   dataseed_cliente: ClientesMcp.DataSeed.HTTP
 
 # Jenkins (só leitura). Sem URL, usuário e token, as tools do Jenkins

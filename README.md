@@ -37,7 +37,7 @@ uma carteira de clientes. Projeto de estudo construído com o pacote
 
 ## Massa de dados para testes (DataSeed)
 
-As 4 tools de massa usam a API [DataSeed](https://dataseed.onrender.com), que
+As 4 tools de massa usam a API [DataSeed](https://dataseed.nascimento-dev.workers.dev/api), que
 gera dados **fictícios** (CPF/CNPJ válidos, mas de ninguém). Exemplo de pedido
 para a IA: *"gere 50 clientes em CSV com seed 42 para o teste de cadastro"*.
 
@@ -48,8 +48,10 @@ para a IA: *"gere 50 clientes em CSV com seed 42 para o teste de cadastro"*.
 - A quantidade passa do limite (`CLIENTES_MCP_MAX_REGISTROS`)? O pedido é
   recusado **antes** de chamar a API.
 - A trilha de auditoria registra segmento, quantidade e seed, nunca o conteúdo.
-- O DataSeed fica no plano gratuito do Render e hiberna: a primeira chamada
-  pode levar perto de 1 minuto (o timeout padrão é 90 s).
+- O DataSeed roda no Cloudflare Workers e aceita até **100** registros por
+  pedido. Acima disso ele corta em silêncio; por isso o servidor recusa antes
+  (`CLIENTES_MCP_MAX_REGISTROS`) e, se mesmo assim vier menos do que o pedido,
+  a resposta traz o campo `incompleta`.
 
 Nos testes automatizados (`mix test`) a API é trocada por um falso
 (`test/support/data_seed_falso.ex`), então eles rodam sem internet. O teste
@@ -263,9 +265,9 @@ copy infra\.env.example infra\.env
 | `CLIENTES_MCP_DATA_DIR` | `%LOCALAPPDATA%\clientes_mcp` | Dados, trilha de auditoria e exportações |
 | `CLIENTES_MCP_DADOS_EXEMPLO` | `true` | Cria 3 clientes fictícios se a pasta estiver vazia |
 | `CLIENTES_MCP_CONTROLADOR` | — | Nome do controlador (LGPD) nas exportações |
-| `CLIENTES_MCP_DATASEED_URL` | `https://dataseed.onrender.com` | API que gera a massa de dados |
-| `CLIENTES_MCP_DATASEED_TIMEOUT_MS` | `90000` | Espera máxima pela resposta do DataSeed |
-| `CLIENTES_MCP_MAX_REGISTROS` | `200` | Máximo de registros por `gerar_massa` |
+| `CLIENTES_MCP_DATASEED_URL` | `https://dataseed.nascimento-dev.workers.dev` | API que gera a massa de dados |
+| `CLIENTES_MCP_DATASEED_TIMEOUT_MS` | `20000` | Espera máxima pela resposta do DataSeed |
+| `CLIENTES_MCP_MAX_REGISTROS` | `100` | Máximo de registros por `gerar_massa` |
 | `CLIENTES_MCP_JENKINS_URL` | — | Endereço do Jenkins (ex.: `http://localhost:8080`) |
 | `CLIENTES_MCP_JENKINS_USUARIO` | — | Usuário do Jenkins |
 | `CLIENTES_MCP_JENKINS_TOKEN` | — | API token do usuário (nunca a senha) |

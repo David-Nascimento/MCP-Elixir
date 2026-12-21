@@ -52,7 +52,7 @@ defmodule ClientesMcp.Massa do
       data_dir: data_dir,
       cliente: DataSeed.cliente(),
       config: DataSeed.config(),
-      max_registros: Application.get_env(:clientes_mcp, :max_registros, 200)
+      max_registros: Application.get_env(:clientes_mcp, :max_registros, 100)
     }
   end
 
@@ -446,6 +446,19 @@ defmodule ClientesMcp.Massa do
         "Use a seed #{pedido.seed} com os mesmos parâmetros para gerar exatamente a mesma massa.",
       aviso: "Dados fictícios, gerados pelo DataSeed, só para testes."
     }
+
+    # O DataSeed corta em silêncio pedidos acima do limite dele. Se vier menos
+    # do que o pedido, a IA precisa saber (e não achar que recebeu tudo).
+    base =
+      if massa.registros < pedido.quantidade,
+        do:
+          Map.put(
+            base,
+            :incompleta,
+            "Pedido de #{pedido.quantidade}, mas o DataSeed devolveu #{massa.registros}. " <>
+              "Confira o limite em listar_segmentos e ajuste CLIENTES_MCP_MAX_REGISTROS."
+          ),
+        else: base
 
     case pedido.formato do
       "json" ->
