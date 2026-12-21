@@ -7,6 +7,9 @@ defmodule ClientesMcp.Auditoria do
 
       {"em":"2026-12-20T14:00:00Z","operacao":"add_client","cliente_id":4,"resultado":"ok"}
 
+  Operações sem cliente (como `gerar_massa`) podem levar `detalhes`
+  técnicos, como segmento, quantidade e seed, nunca o conteúdo gerado.
+
   **Nenhum dado pessoal vai para a trilha**: só a data, a operação, o id do
   cliente e se deu certo. Assim o próprio registro não vira um novo risco.
 
@@ -19,19 +22,30 @@ defmodule ClientesMcp.Auditoria do
   @arquivo "auditoria.jsonl"
 
   @doc "Registra uma operação. Sem pasta de dados (`nil`), não faz nada."
-  @spec registrar(Path.t() | nil, String.t(), integer() | nil, :ok | :erro, String.t()) :: :ok
-  def registrar(dir, operacao, cliente_id, resultado, agora)
+  @spec registrar(
+          Path.t() | nil,
+          String.t(),
+          integer() | nil,
+          :ok | :erro,
+          String.t(),
+          map() | nil
+        ) ::
+          :ok
+  def registrar(dir, operacao, cliente_id, resultado, agora, detalhes \\ nil)
 
-  def registrar(nil, _operacao, _cliente_id, _resultado, _agora), do: :ok
+  def registrar(nil, _operacao, _cliente_id, _resultado, _agora, _detalhes), do: :ok
 
-  def registrar(dir, operacao, cliente_id, resultado, agora) do
-    linha =
-      Jason.encode!(%{
+  def registrar(dir, operacao, cliente_id, resultado, agora, detalhes) do
+    registro =
+      %{
         em: agora,
         operacao: operacao,
         cliente_id: cliente_id,
         resultado: Atom.to_string(resultado)
-      })
+      }
+      |> then(fn r -> if detalhes, do: Map.put(r, :detalhes, detalhes), else: r end)
+
+    linha = Jason.encode!(registro)
 
     with :ok <- File.mkdir_p(dir),
          :ok <- File.write(Path.join(dir, @arquivo), [linha, "\n"], [:append]) do

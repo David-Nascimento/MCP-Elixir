@@ -44,6 +44,37 @@ case System.get_env("CLIENTES_MCP_DADOS_EXEMPLO") do
     config :clientes_mcp, dados_exemplo: String.downcase(String.trim(valor)) in ~w(true 1 sim)
 end
 
+# --- Massa de dados (DataSeed) ---
+case System.get_env("CLIENTES_MCP_DATASEED_URL") do
+  url when is_binary(url) and url != "" ->
+    url = String.trim(url)
+
+    unless String.starts_with?(url, ["http://", "https://"]) do
+      raise "CLIENTES_MCP_DATASEED_URL deve começar com http:// ou https://"
+    end
+
+    config :clientes_mcp, dataseed_url: String.trim_trailing(url, "/")
+
+  _ ->
+    :ok
+end
+
+for {variavel, chave, minimo} <- [
+      {"CLIENTES_MCP_DATASEED_TIMEOUT_MS", :dataseed_timeout_ms, 1_000},
+      {"CLIENTES_MCP_MAX_REGISTROS", :max_registros, 1}
+    ] do
+  case System.get_env(variavel) do
+    valor when is_binary(valor) and valor != "" ->
+      case Integer.parse(String.trim(valor)) do
+        {n, ""} when n >= minimo -> config :clientes_mcp, [{chave, n}]
+        _ -> raise "#{variavel} inválido: #{inspect(valor)}. Use um número inteiro >= #{minimo}."
+      end
+
+    _ ->
+      :ok
+  end
+end
+
 case System.get_env("CLIENTES_MCP_CONTROLADOR") do
   nome when is_binary(nome) and nome != "" -> config :clientes_mcp, controlador: nome
   _ -> :ok

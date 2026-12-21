@@ -5,8 +5,10 @@ defmodule ClientesMcp.Server do
 
   Oferece:
 
-    * **Tools**: `list_clients`, `get_client`, `search_clients`, `add_client`,
+    * **Tools de clientes**: `list_clients`, `get_client`, `search_clients`, `add_client`,
       `update_client`, `anonymize_client`, `delete_client`, `export_client_data`
+    * **Tools de massa de dados** (via DataSeed, em `ClientesMcp.Massa`):
+      `status_dataseed`, `listar_segmentos`, `gerar_massa`, `listar_massas`
     * **Resources**: `clientes://{id}` e `privacidade://aviso`
     * **Prompts**: `resumo_clientes`
 
@@ -37,7 +39,7 @@ defmodule ClientesMcp.Server do
 
   require Logger
 
-  alias ClientesMcp.{Armazenamento, Auditoria, Clientes, Exportacao, Privacidade}
+  alias ClientesMcp.{Armazenamento, Auditoria, Clientes, Exportacao, Massa, Privacidade}
 
   # Códigos de erro JSON-RPC usados pelo MCP.
   @invalid_params -32_602
@@ -79,7 +81,7 @@ defmodule ClientesMcp.Server do
     %{
       "name" => "search_clients",
       "description" =>
-        "Pesquisa clientes por parte do nome ou do e-mail (não diferencia maiúsculas).",
+        "Pesquisa clientes por parte do nome (não diferencia maiúsculas). Não pesquisa por e-mail, por privacidade.",
       "inputSchema" => %{
         "type" => "object",
         "properties" => %{
@@ -161,6 +163,7 @@ defmodule ClientesMcp.Server do
   ]
 
   @nomes Enum.map(@tools, & &1["name"])
+  @massa Massa.nomes()
 
   @aviso """
   # Aviso de privacidade — ClientesMcp
@@ -228,9 +231,21 @@ defmodule ClientesMcp.Server do
   # --- Tools ---
 
   @impl true
-  def handle_list_tools(_cursor, state), do: {:ok, @tools, nil, state}
+  def handle_list_tools(_cursor, state) do
+    max = Application.get_env(:clientes_mcp, :max_registros, 200)
+    {:ok, @tools ++ Massa.tools(max), nil, state}
+  end
 
+  # Tools de massa de dados: delegadas ao módulo ClientesMcp.Massa.
   @impl true
+  def handle_call_tool(nome, args, state) when nome in @massa do
+    case Massa.chamar(nome, args || %{}, Massa.contexto(state.data_dir)) do
+      {:ok, resultado} -> {:ok, [json(resultado)], state}
+      {:erro, mensagem} -> erro_execucao(mensagem, state)
+      {:invalido, mensagem} -> {:error, @invalid_params, mensagem, state}
+    end
+  end
+
   def handle_call_tool(nome, %{"id" => id} = args, state) when is_binary(id) do
     case Integer.parse(id) do
       {numero, ""} -> handle_call_tool(nome, %{args | "id" => numero}, state)
@@ -449,7 +464,7 @@ defmodule ClientesMcp.Server do
         "arguments" => [
           %{
             "name" => "foco",
-            "description" => "Aspecto a destacar (ex.: domínios de e-mail)",
+            "description" => "Aspecto a destacar (ex.: clientes cadastrados no mês)",
             "required" => false
           }
         ]

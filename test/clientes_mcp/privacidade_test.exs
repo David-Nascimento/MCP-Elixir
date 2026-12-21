@@ -25,13 +25,14 @@ defmodule ClientesMcp.PrivacidadeTest do
 
     test "mascara e-mail e CPF", %{joao: joao} do
       publico = Privacidade.publico(joao)
-      assert publico.email == "jo***@email.com"
+      assert publico.email == "jo***@***"
       assert publico.cpf == "***.982.247-**"
     end
 
-    test "nunca contém o e-mail nem o CPF completos", %{joao: joao} do
+    test "nunca contém o e-mail, o domínio nem o CPF completos", %{joao: joao} do
       texto = joao |> Privacidade.publico() |> Jason.encode!()
       refute texto =~ "joao@email.com"
+      refute texto =~ "email.com"
       refute texto =~ "52998224725"
     end
 

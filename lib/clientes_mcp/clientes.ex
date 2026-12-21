@@ -114,7 +114,11 @@ defmodule ClientesMcp.Clientes do
   def buscar(_clientes, _id), do: nil
 
   @doc """
-  Pesquisa por nome ou e-mail, sem diferenciar maiúsculas/minúsculas.
+  Pesquisa por parte do nome, sem diferenciar maiúsculas/minúsculas.
+
+  A busca **não** olha o e-mail de propósito: como o resultado vai para a IA,
+  buscar por e-mail permitiria descobrir domínios e endereços por tentativa
+  ("gmail", "empresa"...), mesmo com o e-mail mascarado na resposta.
 
       iex> {:ok, achados} = ClientesMcp.Clientes.pesquisar(ClientesMcp.Clientes.iniciais(), "SOUSA")
       iex> length(achados)
@@ -126,10 +130,7 @@ defmodule ClientesMcp.Clientes do
          :ok <- validar_tamanho(termo, "O texto de busca", 1, @max_busca) do
       termo = String.downcase(termo)
 
-      {:ok,
-       Enum.filter(clientes, fn c ->
-         contem?(c.name, termo) or contem?(c.email, termo)
-       end)}
+      {:ok, Enum.filter(clientes, &contem?(&1.name, termo))}
     end
   end
 

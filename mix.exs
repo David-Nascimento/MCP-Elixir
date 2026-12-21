@@ -6,6 +6,7 @@ defmodule ClientesMcp.MixProject do
       app: :clientes_mcp,
       version: "0.1.0",
       elixir: "~> 1.19",
+      elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       releases: releases(),
@@ -35,6 +36,10 @@ defmodule ClientesMcp.MixProject do
     ]
   end
 
+  # test/support tem o DataSeed falso, usado só nos testes (sem internet).
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_), do: ["lib"]
+
   # Run "mix help compile.app" to learn about applications.
   def application do
     [
@@ -58,11 +63,10 @@ defmodule ClientesMcp.MixProject do
   defp deps do
     [
       {:mcp_elixir_sdk, "~> 1.1"},
-      # Este projeto só usa o transporte stdio, mas o {:req, ...} continua
-      # necessário: o arquivo MCP.Transport.StreamableHTTP.Client do SDK usa a
-      # struct %Req.Response{}, e sem o Req o SDK não compila.
-      # As vulnerabilidades de mint/hpax (que vêm via req -> finch) são
-      # resolvidas atualizando-os:  mix deps.update mint hpax
+      # Cliente HTTP: usado para falar com o DataSeed (massa de dados) e,
+      # depois, com Jenkins e Jira. O SDK também precisa dele para compilar
+      # (usa a struct %Req.Response{}).
+      # Mantenha mint/hpax atualizados com:  mix deps.update mint hpax
       {:req, "~> 0.5"}
     ]
   end

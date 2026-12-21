@@ -10,20 +10,46 @@ uma carteira de clientes. Projeto de estudo construído com o pacote
 |---|---|---|
 | Tool | `list_clients` | Lista os clientes (e-mail e CPF mascarados) |
 | Tool | `get_client` | Busca por `id`. Inexistente → `isError: true` |
-| Tool | `search_clients` | Pesquisa por parte do nome ou e-mail (`query`) |
+| Tool | `search_clients` | Pesquisa por parte do nome (`query`); não pesquisa por e-mail |
 | Tool | `add_client` | Cadastra (`name`, `email`, `cpf` opcional) **só com `consentimento: true`** |
 | Tool | `update_client` | Corrige nome e/ou e-mail (LGPD Art. 18, III) |
 | Tool | `anonymize_client` | Anonimiza de forma irreversível (Art. 18, IV); exige `confirmar: true` |
 | Tool | `delete_client` | Elimina de forma irreversível (Art. 18, VI e IX); exige `confirmar: true` |
 | Tool | `export_client_data` | Gera arquivo **local** com todos os dados do titular (Art. 18, II e V) |
+| Tool | `status_dataseed` | Diz se o DataSeed (gerador de massa) está no ar |
+| Tool | `listar_segmentos` | Segmentos de massa disponíveis (pf, pj, cliente, pedido…) |
+| Tool | `gerar_massa` | Gera massa **fictícia** (`segmento`, `quantidade`, `formato` json/csv, `seed`…) e salva em arquivo |
+| Tool | `listar_massas` | Lista os arquivos de massa já gerados |
 | Resource | `clientes://{id}` | Ficha do cliente em JSON, mascarada |
 | Resource | `privacidade://aviso` | Aviso de privacidade: finalidade, base legal, direitos |
 | Prompt | `resumo_clientes` | Pede à IA um resumo da carteira (dados mascarados) |
 
+## Massa de dados para testes (DataSeed)
+
+As 4 tools de massa usam a API [DataSeed](https://dataseed.onrender.com), que
+gera dados **fictícios** (CPF/CNPJ válidos, mas de ninguém). Exemplo de pedido
+para a IA: *"gere 50 clientes em CSV com seed 42 para o teste de cadastro"*.
+
+- O arquivo vai para `<pasta de dados>/massas/`; a resposta traz o caminho, a
+  quantidade, uma amostra de 2 registros e a **seed**.
+- **Mesma seed = mesmos dados.** Sem seed, o servidor sorteia uma e a devolve,
+  então qualquer massa pode ser reproduzida depois.
+- A quantidade passa do limite (`CLIENTES_MCP_MAX_REGISTROS`)? O pedido é
+  recusado **antes** de chamar a API.
+- A trilha de auditoria registra segmento, quantidade e seed, nunca o conteúdo.
+- O DataSeed fica no plano gratuito do Render e hiberna: a primeira chamada
+  pode levar perto de 1 minuto (o timeout padrão é 90 s).
+
+Nos testes automatizados (`mix test`) a API é trocada por um falso
+(`test/support/data_seed_falso.ex`), então eles rodam sem internet. O teste
+ponta a ponta (`scripts/test_mcp_client.exs`) fala com o DataSeed de verdade;
+para pular essa parte: `set CLIENTES_MCP_E2E_SEM_INTERNET=1`.
+
 ## LGPD em uma frase
 
 **Tudo o que uma tool devolve vai para o modelo de IA**, então o servidor só
-devolve dados mascarados; os dados completos ficam no seu computador. Detalhes,
+devolve dados mascarados (e-mail como `jo***@***`, sem domínio; CPF como
+`***.982.247-**`); os dados completos ficam no seu computador. Detalhes,
 mapa de artigos e o que depende da organização: [`docs/LGPD.md`](docs/LGPD.md).
 
 ## Requisitos
@@ -147,6 +173,9 @@ copy infra\.env.example infra\.env
 | `CLIENTES_MCP_DATA_DIR` | `%LOCALAPPDATA%\clientes_mcp` | Dados, trilha de auditoria e exportações |
 | `CLIENTES_MCP_DADOS_EXEMPLO` | `true` | Cria 3 clientes fictícios se a pasta estiver vazia |
 | `CLIENTES_MCP_CONTROLADOR` | — | Nome do controlador (LGPD) nas exportações |
+| `CLIENTES_MCP_DATASEED_URL` | `https://dataseed.onrender.com` | API que gera a massa de dados |
+| `CLIENTES_MCP_DATASEED_TIMEOUT_MS` | `90000` | Espera máxima pela resposta do DataSeed |
+| `CLIENTES_MCP_MAX_REGISTROS` | `200` | Máximo de registros por `gerar_massa` |
 | `RELEASE_DISTRIBUTION` | — | `none` desliga a distribuição Erlang (não usada via stdio) |
 
 O `infra/.env` nunca vai para o Git; o modelo versionado é o `infra/.env.example`.
@@ -178,7 +207,10 @@ lib/
     ├── privacidade.ex         # LGPD: máscaras, CPF, visão pública
     ├── armazenamento.ex       # persistência local em JSON (gravação atômica)
     ├── auditoria.ex           # trilha de auditoria sem dados pessoais
-    └── exportacao.ex          # acesso/portabilidade: arquivo local do titular
+    ├── exportacao.ex          # acesso/portabilidade: arquivo local do titular
+    ├── massa.ex               # tools de massa de dados (validação + arquivo)
+    ├── data_seed.ex           # contrato (behaviour) do cliente do DataSeed
+    └── data_seed/http.ex      # cliente HTTP real do DataSeed (Req)
 config/
 ├── config.exs                 # compilação: logs no stderr, padrões
 └── runtime.exs                # subida: lê variáveis de ambiente
@@ -186,6 +218,7 @@ docs/LGPD.md                   # mapa LGPD x código e o que é organizacional
 infra/                         # ambiente e execução (.env, start_server, Claude Desktop)
 scripts/test_mcp_client.exs    # teste ponta a ponta (pasta de dados temporária)
 test/                          # testes unitários e doctests
+test/support/data_seed_falso.ex # DataSeed falso: os testes rodam sem internet
 ```
 
 ## Dois tipos de erro no MCP

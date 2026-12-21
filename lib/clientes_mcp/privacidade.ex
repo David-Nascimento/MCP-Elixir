@@ -12,13 +12,17 @@ defmodule ClientesMcp.Privacidade do
   """
 
   @doc """
-  Mascara um e-mail, mantendo o domínio e o começo do usuário.
+  Mascara um e-mail: mostra só o começo do usuário e esconde o domínio.
 
-      iex> ClientesMcp.Privacidade.mascarar_email("joao@email.com")
-      "jo***@email.com"
+  O domínio também é escondido porque pode identificar a pessoa (o domínio
+  de uma empresa pequena, por exemplo). Pelo princípio da necessidade, a IA
+  não precisa dele para nada.
+
+      iex> ClientesMcp.Privacidade.mascarar_email("joao@empresa-pequena.com.br")
+      "jo***@***"
 
       iex> ClientesMcp.Privacidade.mascarar_email("a@x.com")
-      "a***@x.com"
+      "a***@***"
 
       iex> ClientesMcp.Privacidade.mascarar_email(nil)
       nil
@@ -28,9 +32,9 @@ defmodule ClientesMcp.Privacidade do
 
   def mascarar_email(email) do
     case String.split(email, "@", parts: 2) do
-      [usuario, dominio] ->
+      [usuario, _dominio] ->
         visivel = if String.length(usuario) > 2, do: 2, else: 1
-        String.slice(usuario, 0, visivel) <> "***@" <> dominio
+        String.slice(usuario, 0, visivel) <> "***@***"
 
       _ ->
         "***"

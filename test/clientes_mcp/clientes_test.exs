@@ -48,8 +48,11 @@ defmodule ClientesMcp.ClientesTest do
       assert {:ok, [%{id: 1}]} = Clientes.pesquisar(clientes, "JOÃO")
     end
 
-    test "acha por e-mail", %{clientes: clientes} do
-      assert {:ok, [%{id: 2}]} = Clientes.pesquisar(clientes, "maria@")
+    test "NÃO pesquisa por e-mail (evita descobrir endereços por tentativa)", %{
+      clientes: clientes
+    } do
+      assert {:ok, []} = Clientes.pesquisar(clientes, "maria@")
+      assert {:ok, []} = Clientes.pesquisar(clientes, "email.com")
     end
 
     test "ignora clientes anonimizados (sem e-mail)", %{clientes: clientes} do

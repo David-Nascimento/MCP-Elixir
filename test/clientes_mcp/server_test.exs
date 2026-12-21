@@ -30,11 +30,15 @@ defmodule ClientesMcp.ServerTest do
   end
 
   describe "tools" do
-    test "anuncia as 8 tools com inputSchema", %{state: state} do
+    test "anuncia as 8 tools de clientes e as 4 de massa, com inputSchema", %{state: state} do
       assert {:ok, tools, nil, ^state} = Server.handle_list_tools(nil, state)
 
-      assert Enum.map(tools, & &1["name"]) ==
+      nomes = Enum.map(tools, & &1["name"])
+
+      assert Enum.take(nomes, 8) ==
                ~w(list_clients get_client search_clients add_client update_client anonymize_client delete_client export_client_data)
+
+      assert length(nomes) == 12
 
       assert Enum.all?(tools, &(&1["inputSchema"]["type"] == "object"))
     end
@@ -42,7 +46,7 @@ defmodule ClientesMcp.ServerTest do
     test "list_clients mascara e-mail e CPF", %{state: state} do
       assert {:ok, conteudo, ^state} = chamar(state, "list_clients", %{})
       [joao | _] = decodificar(conteudo)
-      assert joao["email"] == "jo***@email.com"
+      assert joao["email"] == "jo***@***"
       assert joao["cpf"] == "***.982.247-**"
     end
 
@@ -56,6 +60,7 @@ defmodule ClientesMcp.ServerTest do
       for {:ok, conteudo, _} <- respostas do
         texto = Jason.encode!(conteudo)
         refute texto =~ "joao@email.com"
+        refute texto =~ "email.com"
         refute texto =~ "52998224725"
       end
     end
@@ -77,7 +82,7 @@ defmodule ClientesMcp.ServerTest do
 
     test "add_client com consentimento grava e devolve mascarado", %{state: state} do
       assert {:ok, conteudo, novo} = chamar(state, "add_client", @ana)
-      assert %{"id" => 4, "email" => "an***@email.com"} = decodificar(conteudo)
+      assert %{"id" => 4, "email" => "an***@***"} = decodificar(conteudo)
       assert length(novo.clients) == 4
       assert novo.proximo_id == 5
     end
@@ -215,7 +220,7 @@ defmodule ClientesMcp.ServerTest do
 
     test "lê um cliente mascarado", %{state: state} do
       assert {:ok, [conteudo], ^state} = Server.handle_read_resource("clientes://1", state)
-      assert %{"email" => "jo***@email.com"} = Jason.decode!(conteudo["text"])
+      assert %{"email" => "jo***@***"} = Jason.decode!(conteudo["text"])
     end
 
     test "anuncia o template e recusa URIs inválidas", %{state: state} do
@@ -242,7 +247,8 @@ defmodule ClientesMcp.ServerTest do
 
       texto = m["content"]["text"]
       assert texto =~ "emails " <> String.duplicate("x", 193) <> "."
-      assert texto =~ "jo***@email.com"
+      assert texto =~ "jo***@***"
+      refute texto =~ "email.com"
       refute texto =~ "joao@email.com"
       refute texto =~ "\u0000"
     end

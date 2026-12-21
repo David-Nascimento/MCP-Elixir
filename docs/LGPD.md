@@ -31,7 +31,7 @@ isso nenhum dado identificador sai completo do servidor.
 | LGPD | O que pede | Onde está |
 |---|---|---|
 | Art. 6º, I (finalidade) | Tratar para propósito declarado | `Clientes.finalidade/0`, gravada em cada cadastro e no aviso de privacidade |
-| Art. 6º, III (necessidade) | Só o mínimo necessário | `Privacidade.publico/1`: e-mail e CPF mascarados em toda resposta; CPF opcional |
+| Art. 6º, III (necessidade) | Só o mínimo necessário | `Privacidade.publico/1`: e-mail mascarado **sem domínio** (`jo***@***`) e CPF mascarado (`***.982.247-**`) em toda resposta; busca só por nome; CPF opcional |
 | Art. 6º, IV e V (livre acesso, qualidade) | Titular consulta e corrige | `export_client_data`, `update_client` |
 | Art. 6º, VI (transparência) | Informação clara | Resource `privacidade://aviso` |
 | Art. 6º, VII (segurança) e Art. 46 | Medidas técnicas de proteção | Sanitização das entradas, limites de tamanho e quantidade, dados só locais, gravação atômica, logs sem dados pessoais |
@@ -45,6 +45,15 @@ isso nenhum dado identificador sai completo do servidor.
 
 Detalhes de implementação que reforçam a proteção:
 
+- **O domínio do e-mail também é escondido.** A LGPD não define um formato de
+  máscara, mas o domínio pode identificar a pessoa (o de uma empresa pequena,
+  por exemplo) e a IA não precisa dele.
+- **A busca não olha o e-mail.** Como o resultado vai para a IA, buscar por
+  e-mail permitiria descobrir domínios e endereços por tentativa ("gmail",
+  "empresa"...), mesmo com a resposta mascarada.
+- **CPF no padrão de mascaramento usado pelo governo** (`***.982.247-**`),
+  mostrando só os dígitos do meio. Se o seu caso exigir, troque por `***` em
+  `Privacidade.mascarar_cpf/1`.
 - **Mensagens de erro não repetem e-mail completo** (elas também vão para a IA).
 - **Ids nunca são reaproveitados**: o contador é persistido, então a trilha de
   auditoria não confunde um titular eliminado com um novo.
@@ -81,6 +90,17 @@ Pasta definida por `CLIENTES_MCP_DATA_DIR` (veja `infra/.env.example`). Padrão:
 | `clientes.json` | Cadastro completo | Sim |
 | `auditoria.jsonl` | Data, operação, id, resultado | Não |
 | `exportacoes/*.json` | Dados completos de um titular | Sim (apague após entregar) |
+| `massas/*` | Massa de teste gerada pelo DataSeed | Não: dados fictícios |
+
+### Massa de dados (DataSeed)
+
+As tools de massa não tocam no cadastro de clientes: elas pedem ao DataSeed
+dados **inventados** para testes. Os CPFs e CNPJs têm dígitos válidos, mas não
+pertencem a ninguém, então não são dados pessoais. Duas regras continuam valendo:
+
+- **Não misture** massa fictícia com o cadastro real (`clientes.json`).
+- **Não use dados reais como massa**: para testar com algo parecido com
+  produção, gere com o DataSeed em vez de copiar clientes de verdade.
 
 ## Referências
 

@@ -91,10 +91,14 @@ IO.puts("Pasta de dados temporária: #{pasta_teste}")
     transport: {MCP.Transport.Stdio, command: command, args: args, env: env},
     client_info: %{name: "clientes-mcp-test", version: "1.0.0"},
     # A subida de uma VM Erlang no Windows pode passar de 5 s.
-    request_timeout: 30_000
+    # 120 s: o DataSeed (massa de dados) pode estar hibernando e levar
+    # perto de 1 minuto para responder a primeira chamada.
+    request_timeout: 120_000
   )
 
-call = fn tool, argumentos -> MCP.Client.call_tool(client, tool, argumentos) end
+call = fn tool, argumentos ->
+  MCP.Client.call_tool(client, tool, argumentos, timeout: 125_000)
+end
 
 try do
   IO.puts("\nConexão")
@@ -108,22 +112,29 @@ try do
   IO.puts("\nTools de leitura (com dados mascarados)")
 
   Checagem.ok!(
-    "tools/list tem 8 tools",
+    "tools/list tem 12 tools (8 de clientes + 4 de massa)",
     MCP.Client.list_tools(client),
-    &(length(&1["tools"]) == 8)
+    &(length(&1["tools"]) == 12)
   )
 
   Checagem.ok!("list_clients: 3 clientes, e-mail mascarado", call.("list_clients", %{}), fn r ->
     lista = Checagem.json(r)
-    length(lista) == 3 and hd(lista)["email"] == "jo***@email.com"
+    length(lista) == 3 and hd(lista)["email"] == "jo***@***"
   end)
 
   Checagem.ok!(
-    "list_clients não vaza e-mail nem CPF completos",
+    "list_clients não vaza e-mail, domínio nem CPF",
     call.("list_clients", %{}),
     fn r ->
-      not (Checagem.texto(r) =~ "joao@email.com" or Checagem.texto(r) =~ "52998224725")
+      t = Checagem.texto(r)
+      not (t =~ "joao@email.com" or t =~ "email.com" or t =~ "52998224725")
     end
+  )
+
+  Checagem.ok!(
+    "search_clients NÃO pesquisa por e-mail",
+    call.("search_clients", %{"query" => "email.com"}),
+    fn r -> Checagem.json(r) == [] end
   )
 
   Checagem.ok!("get_client id=2", call.("get_client", %{"id" => 2}), fn r ->
@@ -157,7 +168,7 @@ try do
   Checagem.ok!(
     "update_client (correção)",
     call.("update_client", %{"id" => 4, "email" => "ana.lima@email.com"}),
-    fn r -> Checagem.json(r)["email"] == "an***@email.com" end
+    fn r -> Checagem.json(r)["email"] == "an***@***" end
   )
 
   Checagem.ok!(
@@ -215,7 +226,7 @@ try do
     MCP.Client.read_resource(client, "clientes://1"),
     fn r ->
       [%{"text" => t}] = r["contents"]
-      Jason.decode!(t)["email"] == "jo***@email.com"
+      Jason.decode!(t)["email"] == "jo***@***"
     end
   )
 
@@ -225,10 +236,10 @@ try do
 
   Checagem.ok!(
     "prompts/get resumo_clientes (dados mascarados)",
-    MCP.Client.get_prompt(client, "resumo_clientes", %{"foco" => "domínios de e-mail"}),
+    MCP.Client.get_prompt(client, "resumo_clientes", %{"foco" => "clientes cadastrados no mês"}),
     fn r ->
       t = r["messages"] |> hd() |> get_in(["content", "text"])
-      t =~ "domínios de e-mail" and not (t =~ "joao@email.com")
+      t =~ "clientes cadastrados no mês" and not (t =~ "email.com")
     end
   )
 
@@ -243,6 +254,71 @@ try do
     {:ok, bruto},
     &(not (&1 =~ "@") and not (&1 =~ "Ana"))
   )
+
+  # Massa de dados: fala com o DataSeed de verdade (precisa de internet).
+  # Para rodar sem internet:  set CLIENTES_MCP_E2E_SEM_INTERNET=1
+  if System.get_env("CLIENTES_MCP_E2E_SEM_INTERNET") == "1" do
+    IO.puts("\nMassa de dados: pulada (CLIENTES_MCP_E2E_SEM_INTERNET=1)")
+  else
+    IO.puts(
+      "\nMassa de dados (DataSeed no ar; a 1ª chamada pode demorar se ele estiver hibernando)"
+    )
+
+    Checagem.ok!("status_dataseed", call.("status_dataseed", %{}), fn r ->
+      Checagem.json(r)["status"] == "no ar"
+    end)
+
+    Checagem.ok!("listar_segmentos", call.("listar_segmentos", %{}), fn r ->
+      "cliente" in Checagem.json(r)["segmentos"]
+    end)
+
+    args_cliente = %{"segmento" => "cliente", "quantidade" => 3, "seed" => 42}
+
+    ler = fn r ->
+      r |> Checagem.json() |> Map.fetch!("arquivo") |> File.read!() |> Jason.decode!()
+    end
+
+    primeira =
+      Checagem.ok!("gerar_massa cliente x3, seed 42", call.("gerar_massa", args_cliente), fn r ->
+        Checagem.json(r)["registros"] == 3 and length(ler.(r)["dados"]) == 3
+      end)
+
+    Checagem.ok!("mesma seed gera os mesmos dados", call.("gerar_massa", args_cliente), fn r ->
+      ler.(r)["dados"] == ler.(primeira)["dados"]
+    end)
+
+    Checagem.ok!(
+      "gerar_massa pf x2 em CSV",
+      call.("gerar_massa", %{
+        "segmento" => "pf",
+        "quantidade" => 2,
+        "formato" => "csv",
+        "seed" => 7
+      }),
+      fn r ->
+        resumo = Checagem.json(r)
+        resumo["registros"] == 2 and File.exists?(resumo["arquivo"])
+      end
+    )
+
+    Checagem.ok!(
+      "quantidade acima do limite -> recusada",
+      call.("gerar_massa", %{"segmento" => "pf", "quantidade" => 500}),
+      &(&1["isError"] == true)
+    )
+
+    Checagem.ok!("listar_massas", call.("listar_massas", %{}), fn r ->
+      length(Checagem.json(r)["massas"]) == 3
+    end)
+
+    Checagem.ok!(
+      "trilha registra as massas sem conteúdo",
+      {:ok, ClientesMcp.Auditoria.ler(pasta_teste)},
+      fn trilha ->
+        Enum.count(trilha, &(&1["operacao"] == "gerar_massa" and &1["resultado"] == "ok")) == 3
+      end
+    )
+  end
 
   IO.puts("\nOK: todas as checagens passaram.")
 after
