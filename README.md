@@ -25,6 +25,10 @@ uma carteira de clientes. Projeto de estudo construído com o pacote
 | Tool | `jenkins_build` | Um build: resultado, duração, causa, totais de testes |
 | Tool | `jenkins_testes` | Relatório JUnit: totais e **só os testes que falharam** |
 | Tool | `jenkins_log` | Últimas linhas do log do build, com segredos mascarados |
+| Tool | `jira_status` | O Jira Cloud responde e o login funciona? |
+| Tool | `jira_buscar` | Busca issues por JQL (paginada) |
+| Tool | `jira_issue` | Uma issue com a descrição em texto simples |
+| Tool | `jira_comentarios` | Comentários mais recentes de uma issue |
 | Resource | `clientes://{id}` | Ficha do cliente em JSON, mascarada |
 | Resource | `privacidade://aviso` | Aviso de privacidade: finalidade, base legal, direitos |
 | Prompt | `resumo_clientes` | Pede à IA um resumo da carteira (dados mascarados) |
@@ -76,6 +80,32 @@ token*. Use o token, não a senha: ele pode ser revogado sem trocar a senha.
 
 O teste ponta a ponta inclui o Jenkins quando as 3 variáveis estão no ambiente
 ou no `infra/.env`; sem elas, essa parte é pulada.
+
+## Jira Cloud (só leitura)
+
+As 4 tools do Jira deixam a IA **ler** issues e comentários. Ela não cria,
+edita, comenta nem muda status. Exemplos de pedido: *"quais bugs abertos do
+projeto QA estão sem responsável?"*, *"resume a QA-123 e os últimos comentários"*.
+
+Configuração (no `infra/.env`):
+
+```
+CLIENTES_MCP_JIRA_URL=https://seu-site.atlassian.net
+CLIENTES_MCP_JIRA_EMAIL=seu-email-da-atlassian
+CLIENTES_MCP_JIRA_TOKEN=<API token>
+```
+
+Crie o token em https://id.atlassian.com/manage-profile/security/api-tokens
+(**Create API token**, o sem escopos).
+
+- A busca usa a rota `/rest/api/3/search/jql` (a antiga `/search` foi removida
+  do Jira Cloud). Ela pagina por `nextPageToken`: a resposta traz
+  `proxima_pagina`, que a IA devolve no parâmetro `pagina` para continuar.
+- O Jira recusa JQL sem filtro; use algo como `project = QA` ou `updated >= -7d`.
+- Descrições e comentários vêm em ADF (JSON) e são convertidos em texto
+  (`ClientesMcp.Jira.ADF`), cortados (3.000 e 1.000 caracteres) e com segredos
+  mascarados (`ClientesMcp.Segredos`).
+- Pessoas aparecem só pelo nome de exibição: sem e-mail nem `accountId`.
 
 ## LGPD em uma frase
 
@@ -212,6 +242,10 @@ copy infra\.env.example infra\.env
 | `CLIENTES_MCP_JENKINS_USUARIO` | — | Usuário do Jenkins |
 | `CLIENTES_MCP_JENKINS_TOKEN` | — | API token do usuário (nunca a senha) |
 | `CLIENTES_MCP_JENKINS_TIMEOUT_MS` | `15000` | Espera máxima por resposta do Jenkins |
+| `CLIENTES_MCP_JIRA_URL` | — | Site do Jira Cloud (ex.: `https://seu-site.atlassian.net`) |
+| `CLIENTES_MCP_JIRA_EMAIL` | — | E-mail da conta Atlassian |
+| `CLIENTES_MCP_JIRA_TOKEN` | — | API token da Atlassian (nunca a senha) |
+| `CLIENTES_MCP_JIRA_TIMEOUT_MS` | `15000` | Espera máxima por resposta do Jira |
 | `RELEASE_DISTRIBUTION` | — | `none` desliga a distribuição Erlang (não usada via stdio) |
 
 O `infra/.env` nunca vai para o Git; o modelo versionado é o `infra/.env.example`.
@@ -249,7 +283,12 @@ lib/
     ├── data_seed/http.ex      # cliente HTTP real do DataSeed (Req)
     ├── jenkins.ex             # tools do Jenkins (só leitura) + validação
     ├── jenkins/cliente.ex     # contrato (behaviour) do cliente do Jenkins
-    └── jenkins/http.ex        # cliente HTTP real do Jenkins (usuário + token)
+    ├── jenkins/http.ex        # cliente HTTP real do Jenkins (usuário + token)
+    ├── jira.ex                # tools do Jira Cloud (só leitura) + validação
+    ├── jira/cliente.ex        # contrato (behaviour) do cliente do Jira
+    ├── jira/http.ex           # cliente HTTP real do Jira (e-mail + API token)
+    ├── jira/adf.ex            # converte o texto rico (ADF) do Jira em texto simples
+    └── segredos.ex            # mascara token/senha em textos que vão para a IA
 config/
 ├── config.exs                 # compilação: logs no stderr, padrões
 └── runtime.exs                # subida: lê variáveis de ambiente
@@ -259,6 +298,7 @@ scripts/test_mcp_client.exs    # teste ponta a ponta (pasta de dados temporária
 test/                          # testes unitários e doctests
 test/support/data_seed_falso.ex # DataSeed falso: os testes rodam sem internet
 test/support/jenkins_falso.ex   # Jenkins falso: os testes rodam sem Jenkins
+test/support/jira_falso.ex      # Jira falso: os testes rodam sem Jira
 ```
 
 ## Dois tipos de erro no MCP

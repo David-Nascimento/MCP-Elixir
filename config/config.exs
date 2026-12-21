@@ -42,8 +42,18 @@ config :clientes_mcp,
   jenkins_timeout_ms: 15_000,
   jenkins_cliente: ClientesMcp.Jenkins.HTTP
 
+# Jira Cloud (só leitura). Mesma ideia do Jenkins: sem URL, e-mail e token,
+# as tools respondem "não configurado". O token NUNCA deve ser escrito aqui.
+config :clientes_mcp,
+  jira_url: nil,
+  jira_email: nil,
+  jira_token: nil,
+  jira_timeout_ms: 15_000,
+  jira_cliente: ClientesMcp.Jira.HTTP
+
 if config_env() == :test do
   config :clientes_mcp,
     dataseed_cliente: ClientesMcp.DataSeed.Falso,
-    jenkins_cliente: ClientesMcp.Jenkins.Falso
+    jenkins_cliente: ClientesMcp.Jenkins.Falso,
+    jira_cliente: ClientesMcp.Jira.Falso
 end

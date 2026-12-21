@@ -51,36 +51,46 @@ mix_args = ["clientes_mcp.server", "--no-compile", "--no-deps-check"]
 pasta_teste =
   Path.join(System.tmp_dir!(), "clientes_mcp_e2e_#{System.unique_integer([:positive])}")
 
-# Jenkins: usa as variáveis do ambiente ou, se faltarem, as do infra/.env.
-# Só as CLIENTES_MCP_JENKINS_*; o token nunca é impresso.
-jenkins_env =
-  for nome <- ~w(CLIENTES_MCP_JENKINS_URL CLIENTES_MCP_JENKINS_USUARIO CLIENTES_MCP_JENKINS_TOKEN),
-      into: %{} do
-    do_arquivo =
-      case File.read("infra/.env") do
-        {:ok, conteudo} ->
-          Enum.find_value(String.split(conteudo, ~r/\r?\n/), fn linha ->
-            case String.split(String.trim(linha), "=", parts: 2) do
-              [^nome, valor] when valor != "" -> String.trim(valor)
-              _ -> nil
-            end
-          end)
+# Jenkins e Jira: usam as variáveis do ambiente ou, se faltarem, as do
+# infra/.env. Só as variáveis pedidas; tokens nunca são impressos.
+ler_env = fn nomes ->
+  arquivo =
+    case File.read("infra/.env") do
+      {:ok, conteudo} -> String.split(conteudo, ~r/\r?\n/)
+      _ -> []
+    end
 
-        _ ->
-          nil
-      end
+  for nome <- nomes, into: %{} do
+    do_arquivo =
+      Enum.find_value(arquivo, fn linha ->
+        case String.split(String.trim(linha), "=", parts: 2) do
+          [^nome, valor] when valor != "" -> String.trim(valor)
+          _ -> nil
+        end
+      end)
 
     {nome, System.get_env(nome) || do_arquivo}
   end
+end
 
-jenkins_configurado? = Enum.all?(jenkins_env, fn {_, v} -> is_binary(v) and v != "" end)
+completo? = fn mapa -> Enum.all?(mapa, fn {_, v} -> is_binary(v) and v != "" end) end
+
+jenkins_env =
+  ler_env.(~w(CLIENTES_MCP_JENKINS_URL CLIENTES_MCP_JENKINS_USUARIO CLIENTES_MCP_JENKINS_TOKEN))
+
+jira_env = ler_env.(~w(CLIENTES_MCP_JIRA_URL CLIENTES_MCP_JIRA_EMAIL CLIENTES_MCP_JIRA_TOKEN))
+
+jenkins_configurado? = completo?.(jenkins_env)
+jira_configurado? = completo?.(jira_env)
 
 env =
   [
     {"CLIENTES_MCP_DATA_DIR", pasta_teste},
     {"CLIENTES_MCP_DADOS_EXEMPLO", "true"},
     {"CLIENTES_MCP_LOG_LEVEL", "warning"}
-  ] ++ if(jenkins_configurado?, do: Map.to_list(jenkins_env), else: [])
+  ] ++
+    if(jenkins_configurado?, do: Map.to_list(jenkins_env), else: []) ++
+    if(jira_configurado?, do: Map.to_list(jira_env), else: [])
 
 defmodule Checagem do
   # (Um módulo definido no próprio script não pode ser importado com `import`
@@ -146,9 +156,9 @@ try do
   IO.puts("\nTools de leitura (com dados mascarados)")
 
   Checagem.ok!(
-    "tools/list tem 17 tools (8 de clientes + 4 de massa + 5 do Jenkins)",
+    "tools/list tem 21 tools (8 clientes + 4 massa + 5 Jenkins + 4 Jira)",
     MCP.Client.list_tools(client),
-    &(length(&1["tools"]) == 17)
+    &(length(&1["tools"]) == 21)
   )
 
   Checagem.ok!("list_clients: 3 clientes, e-mail mascarado", call.("list_clients", %{}), fn r ->
@@ -409,6 +419,50 @@ try do
     IO.puts(
       "\nJenkins: pulado (defina CLIENTES_MCP_JENKINS_URL, _USUARIO e _TOKEN no infra/.env)"
     )
+  end
+
+  # Jira Cloud (só leitura): roda se URL, e-mail e token estiverem definidos.
+  if jira_configurado? do
+    IO.puts("\nJira (#{jira_env["CLIENTES_MCP_JIRA_URL"]})")
+
+    Checagem.ok!("jira_status", call.("jira_status", %{}), fn r ->
+      Checagem.json(r)["status"] == "no ar"
+    end)
+
+    # O Jira Cloud recusa JQL sem filtro; "updated >= -365d" limita a busca.
+    busca =
+      Checagem.ok!(
+        "jira_buscar (atualizadas no último ano, até 5)",
+        call.("jira_buscar", %{
+          "jql" => "updated >= -365d ORDER BY updated DESC",
+          "quantidade" => 5
+        }),
+        fn r -> is_list(Checagem.json(r)["issues"]) end
+      )
+
+    case Checagem.json(busca)["issues"] do
+      [%{"chave" => chave} | _] ->
+        Checagem.ok!("jira_issue #{chave}", call.("jira_issue", %{"chave" => chave}), fn r ->
+          Checagem.json(r)["chave"] == chave
+        end)
+
+        Checagem.ok!(
+          "jira_comentarios #{chave}",
+          call.("jira_comentarios", %{"chave" => chave, "quantidade" => 3}),
+          fn r -> is_list(Checagem.json(r)["comentarios"]) end
+        )
+
+      [] ->
+        IO.puts("  [aviso] nenhuma issue atualizada no último ano: crie uma para testar o resto")
+    end
+
+    Checagem.ok!(
+      "jira_issue com chave fora do formato -> recusada",
+      call.("jira_issue", %{"chave" => "../QA-1"}),
+      &(&1["isError"] == true)
+    )
+  else
+    IO.puts("\nJira: pulado (defina CLIENTES_MCP_JIRA_URL, _EMAIL e _TOKEN no infra/.env)")
   end
 
   IO.puts("\nOK: todas as checagens passaram.")

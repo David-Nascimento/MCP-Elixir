@@ -26,6 +26,7 @@ defmodule ClientesMcp.Jenkins do
   """
 
   alias ClientesMcp.Jenkins.Cliente
+  alias ClientesMcp.Segredos
 
   @nomes ~w(jenkins_status jenkins_listar_jobs jenkins_build jenkins_testes jenkins_log)
   @padrao_job ~r/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/
@@ -252,7 +253,7 @@ defmodule ClientesMcp.Jenkins do
 
       log =
         ultimas
-        |> Enum.map_join("\n", &mascarar_segredos/1)
+        |> Enum.map_join("\n", &Segredos.mascarar/1)
         |> String.slice(-@max_caracteres_log, @max_caracteres_log)
 
       {:ok,
@@ -394,30 +395,7 @@ defmodule ClientesMcp.Jenkins do
   defp cortar(nil, _), do: nil
 
   defp cortar(texto, limite) do
-    texto = mascarar_segredos(texto)
+    texto = Segredos.mascarar(texto)
     if String.length(texto) > limite, do: String.slice(texto, 0, limite) <> "…", else: texto
-  end
-
-  @doc """
-  Mascara valores que parecem segredo numa linha de log.
-
-      iex> ClientesMcp.Jenkins.mascarar_segredos("export API_TOKEN=abc123 && rodar")
-      "export API_TOKEN=*** && rodar"
-      iex> ClientesMcp.Jenkins.mascarar_segredos("Authorization: Bearer xyz")
-      "Authorization: ***"
-      iex> ClientesMcp.Jenkins.mascarar_segredos("12 scenarios (12 passed)")
-      "12 scenarios (12 passed)"
-  """
-  @spec mascarar_segredos(String.t()) :: String.t()
-  def mascarar_segredos(linha) do
-    linha
-    |> then(&Regex.replace(~r/(authorization\s*[:=]\s*)(bearer\s+|basic\s+)?\S+/i, &1, "\\1***"))
-    |> then(
-      &Regex.replace(
-        ~r/([A-Za-z_]*(?:password|passwd|senha|token|secret|api[_-]?key)[A-Za-z_]*\s*[:=]\s*)(?!\*\*\*)\S+/i,
-        &1,
-        "\\1***"
-      )
-    )
   end
 end

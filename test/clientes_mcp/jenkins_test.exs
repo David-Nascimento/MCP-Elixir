@@ -4,7 +4,7 @@ defmodule ClientesMcp.JenkinsTest do
   alias ClientesMcp.Jenkins
   alias ClientesMcp.Jenkins.Falso
 
-  doctest ClientesMcp.Jenkins
+  doctest ClientesMcp.Segredos
   doctest ClientesMcp.Jenkins.Cliente
 
   @config %{
@@ -163,7 +163,7 @@ defmodule ClientesMcp.JenkinsTest do
     end
   end
 
-  test "mascarar_segredos cobre os formatos comuns" do
+  test "Segredos.mascarar cobre os formatos comuns" do
     for {entrada, esperado} <- [
           {"password: hunter2", "password: ***"},
           {"DB_PASSWORD=abc", "DB_PASSWORD=***"},
@@ -171,7 +171,7 @@ defmodule ClientesMcp.JenkinsTest do
           {"curl -H Authorization: Basic YWRtaW4=", "curl -H Authorization: ***"},
           {"client_secret: s3", "client_secret: ***"}
         ] do
-      assert Jenkins.mascarar_segredos(entrada) == esperado
+      assert ClientesMcp.Segredos.mascarar(entrada) == esperado
     end
   end
 end
