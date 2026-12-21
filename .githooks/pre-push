@@ -1,0 +1,26 @@
+#!/bin/sh
+# Hook de pre-push: roda o CI local (mix ci) antes de cada `git push`.
+# Se alguma checagem falhar, o push é cancelado.
+# Ativação (uma vez por clone):  git config core.hooksPath .githooks
+# Para pular numa emergência:     git push --no-verify
+
+echo "pre-push: rodando 'mix ci' (formato, compilação, auditoria, testes)..."
+
+case "$(uname -s)" in
+  MINGW* | MSYS* | CYGWIN*)
+    # Git for Windows: `mix` é um .bat, então chamamos pelo cmd.exe.
+    cmd.exe //c "mix ci"
+    ;;
+  *)
+    mix ci
+    ;;
+esac
+
+status=$?
+
+if [ $status -ne 0 ]; then
+  echo "pre-push: 'mix ci' falhou (código $status). Push cancelado."
+  exit $status
+fi
+
+echo "pre-push: tudo certo."

@@ -52,6 +52,30 @@ mix clientes_mcp.server
 > quando outro programa for abrir o servidor: a linha de comando fica sem aspas nem
 > parênteses, que cada shell e cada cliente MCP tratam de um jeito.
 
+## Integração contínua (CI)
+
+As mesmas checagens rodam em três lugares:
+
+| Onde | Como | Quando |
+|---|---|---|
+| Sua máquina | `mix ci` | Quando você quiser |
+| Antes do push | hook `.githooks/pre-push` (roda `mix ci`) | Em todo `git push`; se falhar, o push é cancelado |
+| GitHub Actions | `.github/workflows/ci.yml` (`mix ci` + teste ponta a ponta) | Em todo push para `main` e em pull requests |
+
+O `mix ci` confere o formato do código, compila sem avisos, audita as
+dependências (`mix hex.audit`) e roda os testes.
+
+Ativar o hook (uma vez por clone):
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Para pular o hook numa emergência: `git push --no-verify`.
+
+No Windows, a validação completa (incluindo release, `start_server.bat` e o
+MCP Inspector) está em `scripts\validar_windows.bat`.
+
 ## Testar no MCP Inspector (ferramenta oficial)
 
 Interface web:

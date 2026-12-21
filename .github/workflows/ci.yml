@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: mix ci (OTP ${{ matrix.otp }} / Elixir ${{ matrix.elixir }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        otp: ["28"]
+        elixir: ["1.19"]
+    env:
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ matrix.otp }}
+          elixir-version: ${{ matrix.elixir }}
+
+      - name: Cache de dependências e build
+        uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-${{ matrix.otp }}-${{ matrix.elixir }}-${{ hashFiles('mix.lock') }}
+          restore-keys: ${{ runner.os }}-mix-${{ matrix.otp }}-${{ matrix.elixir }}-
+
+      - run: mix deps.get
+
+      # Formato, compilação sem avisos, auditoria de dependências e testes.
+      - run: mix ci
+
+      # Teste ponta a ponta: sobe o servidor de verdade e conversa por stdio.
+      # Roda em dev, porque em test o servidor fica só em memória (sem pasta de
+      # dados), e o teste confere a exportação e a trilha de auditoria.
+      - name: Teste ponta a ponta
+        run: mix run scripts/test_mcp_client.exs
+        env:
+          MIX_ENV: dev

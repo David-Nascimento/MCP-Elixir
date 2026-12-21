@@ -8,7 +8,26 @@ defmodule ClientesMcp.MixProject do
       elixir: "~> 1.19",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
-      releases: releases()
+      releases: releases(),
+      aliases: aliases()
+    ]
+  end
+
+  # `mix ci` roda no ambiente de teste (para o `test` funcionar na sequência).
+  def cli do
+    [preferred_envs: [ci: :test]]
+  end
+
+  # CI local: as mesmas checagens do .github/workflows/ci.yml.
+  # Também é chamado pelo hook .githooks/pre-push antes de cada `git push`.
+  defp aliases do
+    [
+      ci: [
+        "format --check-formatted",
+        "compile --force --warnings-as-errors",
+        "hex.audit",
+        "test"
+      ]
     ]
   end
 
