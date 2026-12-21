@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 760" width="1280" height="760" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<defs><marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/></marker></defs>
+<rect width="1280" height="760" fill="#0d1117"/>
+<text x="40" y="44" fill="#e6edf3" font-size="22" font-weight="700">jenkins_triagem — de dezenas de falhas a uma causa</text>
+<text x="40" y="68" fill="#8b949e" font-size="13">ClientesMcp.Triagem: funções puras, sem rede · números reais dos builds do karate-api-tests</text>
+<rect x="40" y="96" width="175" height="84" rx="8" fill="#161b22" stroke="#58a6ff"/>
+<text x="52" y="120" fill="#58a6ff" font-size="13" font-weight="700">1 · relatório JUnit</text>
+<text x="52" y="144" fill="#e6edf3" font-size="12" font-family="Consolas, Menlo, monospace">GET /job/X/N/testReport</text>
+<text x="52" y="162" fill="#8b949e" font-size="12" font-family="Consolas, Menlo, monospace">tree=suites[cases[...]]</text>
+<path d="M217,138 L241,138" stroke="#8b949e" stroke-width="1.5" marker-end="url(#s)"/>
+<rect x="245" y="96" width="175" height="84" rx="8" fill="#161b22" stroke="#58a6ff"/>
+<text x="257" y="120" fill="#58a6ff" font-size="13" font-weight="700">2 · só falhas</text>
+<text x="257" y="144" fill="#e6edf3" font-size="12" font-family="Consolas, Menlo, monospace">status ∈ FAILED,</text>
+<text x="257" y="162" fill="#8b949e" font-size="12" font-family="Consolas, Menlo, monospace">REGRESSION</text>
+<path d="M422,138 L446,138" stroke="#8b949e" stroke-width="1.5" marker-end="url(#s)"/>
+<rect x="450" y="96" width="175" height="84" rx="8" fill="#161b22" stroke="#58a6ff"/>
+<text x="462" y="120" fill="#58a6ff" font-size="13" font-weight="700">3 · tira o agregador</text>
+<text x="462" y="144" fill="#e6edf3" font-size="12" font-family="Consolas, Menlo, monospace">Enum.split_with/2</text>
+<text x="462" y="162" fill="#8b949e" font-size="12" font-family="Consolas, Menlo, monospace">&lt;0&gt; but was: &lt;N&gt;</text>
+<path d="M627,138 L651,138" stroke="#8b949e" stroke-width="1.5" marker-end="url(#s)"/>
+<rect x="655" y="96" width="175" height="84" rx="8" fill="#161b22" stroke="#58a6ff"/>
+<text x="667" y="120" fill="#58a6ff" font-size="13" font-weight="700">4 · classificar/1</text>
+<text x="667" y="144" fill="#e6edf3" font-size="12" font-family="Consolas, Menlo, monospace">regex no errorDetails</text>
+<text x="667" y="162" fill="#8b949e" font-size="12" font-family="Consolas, Menlo, monospace">→ {tipo, causa, local}</text>
+<path d="M832,138 L856,138" stroke="#8b949e" stroke-width="1.5" marker-end="url(#s)"/>
+<rect x="860" y="96" width="175" height="84" rx="8" fill="#161b22" stroke="#58a6ff"/>
+<text x="872" y="120" fill="#58a6ff" font-size="13" font-weight="700">5 · agrupar</text>
+<text x="872" y="144" fill="#e6edf3" font-size="12" font-family="Consolas, Menlo, monospace">Enum.group_by/2</text>
+<text x="872" y="162" fill="#8b949e" font-size="12" font-family="Consolas, Menlo, monospace">+ impressão digital</text>
+<path d="M1037,138 L1061,138" stroke="#8b949e" stroke-width="1.5" marker-end="url(#s)"/>
+<rect x="1065" y="96" width="175" height="84" rx="8" fill="#161b22" stroke="#58a6ff"/>
+<text x="1077" y="120" fill="#58a6ff" font-size="13" font-weight="700">6 · sugestao/2</text>
+<text x="1077" y="144" fill="#e6edf3" font-size="12" font-family="Consolas, Menlo, monospace">ambiente → Tarefa</text>
+<text x="1077" y="162" fill="#8b949e" font-size="12" font-family="Consolas, Menlo, monospace">produto → Bug</text>
+<text x="40" y="210" fill="#d29922" font-size="13" font-weight="700">build #16 · ServeRest parado</text>
+<rect x="40" y="220" width="175" height="62" rx="8" fill="#11161d" stroke="#d29922" stroke-opacity="0.7"/>
+<text x="52" y="246" fill="#e6edf3" font-size="14" font-weight="600">84 casos</text>
+<path d="M217,251 L241,251" stroke="#d29922" stroke-opacity="0.7" stroke-width="1.5" marker-end="url(#s)"/>
+<rect x="245" y="220" width="175" height="62" rx="8" fill="#11161d" stroke="#d29922" stroke-opacity="0.7"/>
+<text x="257" y="246" fill="#e6edf3" font-size="14" font-weight="600">72 falhas</text>
+<path d="M422,251 L446,251" stroke="#d29922" stroke-opacity="0.7" stroke-width="1.5" marker-end="url(#s)"/>
+<rect x="450" y="220" width="175" height="62" rx="8" fill="#11161d" stroke="#d29922" stroke-opacity="0.7"/>
+<text x="462" y="246" fill="#e6edf3" font-size="14" font-weight="600">71 reais</text>
+<text x="462" y="266" fill="#8b949e" font-size="12" font-family="Consolas, Menlo, monospace">1 descartada (runner)</text>
+<path d="M627,251 L651,251" stroke="#d29922" stroke-opacity="0.7" stroke-width="1.5" marker-end="url(#s)"/>
+<rect x="655" y="220" width="175" height="62" rx="8" fill="#11161d" stroke="#d29922" stroke-opacity="0.7"/>
+<text x="667" y="246" fill="#e6edf3" font-size="14" font-weight="600">ambiente</text>
+<text x="667" y="266" fill="#8b949e" font-size="12" font-family="Consolas, Menlo, monospace">Host 'serverest' (DNS)</text>
+<path d="M832,251 L856,251" stroke="#d29922" stroke-opacity="0.7" stroke-width="1.5" marker-end="url(#s)"/>
+<rect x="860" y="220" width="175" height="62" rx="8" fill="#11161d" stroke="#d29922" stroke-opacity="0.7"/>
+<text x="872" y="246" fill="#e6edf3" font-size="14" font-weight="600">1 grupo · 71 testes</text>
+<text x="872" y="266" fill="#8b949e" font-size="12" font-family="Consolas, Menlo, monospace">mcp-088c8ef822</text>
+<path d="M1037,251 L1061,251" stroke="#d29922" stroke-opacity="0.7" stroke-width="1.5" marker-end="url(#s)"/>
+<rect x="1065" y="220" width="175" height="62" rx="8" fill="#11161d" stroke="#d29922" stroke-opacity="0.7"/>
+<text x="1077" y="246" fill="#e6edf3" font-size="14" font-weight="600">Tarefa</text>
+<text x="1077" y="266" fill="#8b949e" font-size="12" font-family="Consolas, Menlo, monospace">KAN-9 criada</text>
+<text x="40" y="314" fill="#f85149" font-size="13" font-weight="700">build #15 · teste de segurança</text>
+<rect x="40" y="324" width="175" height="62" rx="8" fill="#11161d" stroke="#f85149" stroke-opacity="0.7"/>
+<text x="52" y="350" fill="#e6edf3" font-size="14" font-weight="600">84 casos</text>
+<path d="M217,355 L241,355" stroke="#f85149" stroke-opacity="0.7" stroke-width="1.5" marker-end="url(#s)"/>
+<rect x="245" y="324" width="175" height="62" rx="8" fill="#11161d" stroke="#f85149" stroke-opacity="0.7"/>
+<text x="257" y="350" fill="#e6edf3" font-size="14" font-weight="600">2 falhas</text>
+<path d="M422,355 L446,355" stroke="#f85149" stroke-opacity="0.7" stroke-width="1.5" marker-end="url(#s)"/>
+<rect x="450" y="324" width="175" height="62" rx="8" fill="#11161d" stroke="#f85149" stroke-opacity="0.7"/>
+<text x="462" y="350" fill="#e6edf3" font-size="14" font-weight="600">1 real</text>
+<text x="462" y="370" fill="#8b949e" font-size="12" font-family="Consolas, Menlo, monospace">1 descartada (runner)</text>
+<path d="M627,355 L651,355" stroke="#f85149" stroke-opacity="0.7" stroke-width="1.5" marker-end="url(#s)"/>
+<rect x="655" y="324" width="175" height="62" rx="8" fill="#11161d" stroke="#f85149" stroke-opacity="0.7"/>
+<text x="667" y="350" fill="#e6edf3" font-size="14" font-weight="600">produto</text>
+<text x="667" y="370" fill="#8b949e" font-size="12" font-family="Consolas, Menlo, monospace">match failed: EQUALS</text>
+<path d="M832,355 L856,355" stroke="#f85149" stroke-opacity="0.7" stroke-width="1.5" marker-end="url(#s)"/>
+<rect x="860" y="324" width="175" height="62" rx="8" fill="#11161d" stroke="#f85149" stroke-opacity="0.7"/>
+<text x="872" y="350" fill="#e6edf3" font-size="14" font-weight="600">1 grupo · 1 teste</text>
+<text x="872" y="370" fill="#8b949e" font-size="12" font-family="Consolas, Menlo, monospace">mcp-584addca59</text>
+<path d="M1037,355 L1061,355" stroke="#f85149" stroke-opacity="0.7" stroke-width="1.5" marker-end="url(#s)"/>
+<rect x="1065" y="324" width="175" height="62" rx="8" fill="#11161d" stroke="#f85149" stroke-opacity="0.7"/>
+<text x="1077" y="350" fill="#e6edf3" font-size="14" font-weight="600">Bug</text>
+<text x="1077" y="370" fill="#8b949e" font-size="12" font-family="Consolas, Menlo, monospace">sugerido (prévia)</text>
+<rect x="40" y="440" width="760" height="290" rx="8" fill="#161b22" stroke="#30363d"/>
+<text x="60" y="468" fill="#e6edf3" font-size="14" font-weight="700">Regras de classificar/1 (na ordem — a primeira que casa vence)</text>
+<text x="60" y="490" fill="#8b949e" font-size="12" font-weight="700">padrão no errorDetails</text>
+<text x="400" y="490" fill="#8b949e" font-size="12" font-weight="700">tipo</text>
+<text x="490" y="490" fill="#8b949e" font-size="12" font-weight="700">causa (texto do grupo)</text>
+<line x1="60" y1="500" x2="780" y2="500" stroke="#30363d"/>
+<text x="60" y="522" fill="#e6edf3" font-size="12" font-family="Consolas, Menlo, monospace">UnknownHostException: host</text>
+<rect x="400" y="508" width="70" height="20" rx="10" fill="#d29922" fill-opacity="0.15" stroke="#d29922"/>
+<text x="435" y="522" fill="#d29922" font-size="11" font-weight="700" text-anchor="middle">ambiente</text>
+<text x="490" y="522" fill="#8b949e" font-size="12">Host '…' não encontrado (DNS)</text>
+<line x1="60" y1="538" x2="780" y2="538" stroke="#30363d"/>
+<text x="60" y="560" fill="#e6edf3" font-size="12" font-family="Consolas, Menlo, monospace">ConnectException | Connection refused</text>
+<rect x="400" y="546" width="70" height="20" rx="10" fill="#d29922" fill-opacity="0.15" stroke="#d29922"/>
+<text x="435" y="560" fill="#d29922" font-size="11" font-weight="700" text-anchor="middle">ambiente</text>
+<text x="490" y="560" fill="#8b949e" font-size="12">Conexão recusada em '…'</text>
+<line x1="60" y1="576" x2="780" y2="576" stroke="#30363d"/>
+<text x="60" y="598" fill="#e6edf3" font-size="12" font-family="Consolas, Menlo, monospace">SocketTimeout | timed out | ETIMEDOUT</text>
+<rect x="400" y="584" width="70" height="20" rx="10" fill="#d29922" fill-opacity="0.15" stroke="#d29922"/>
+<text x="435" y="598" fill="#d29922" font-size="11" font-weight="700" text-anchor="middle">ambiente</text>
+<text x="490" y="598" fill="#8b949e" font-size="12">Tempo esgotado falando com '…'</text>
+<line x1="60" y1="614" x2="780" y2="614" stroke="#30363d"/>
+<text x="60" y="636" fill="#e6edf3" font-size="12" font-family="Consolas, Menlo, monospace">status code was: 502 | 503 | 504</text>
+<rect x="400" y="622" width="70" height="20" rx="10" fill="#d29922" fill-opacity="0.15" stroke="#d29922"/>
+<text x="435" y="636" fill="#d29922" font-size="11" font-weight="700" text-anchor="middle">ambiente</text>
+<text x="490" y="636" fill="#8b949e" font-size="12">Serviço indisponível (HTTP …)</text>
+<line x1="60" y1="652" x2="780" y2="652" stroke="#30363d"/>
+<text x="60" y="674" fill="#e6edf3" font-size="12" font-family="Consolas, Menlo, monospace">qualquer outra mensagem</text>
+<rect x="400" y="660" width="70" height="20" rx="10" fill="#f85149" fill-opacity="0.15" stroke="#f85149"/>
+<text x="435" y="674" fill="#f85149" font-size="11" font-weight="700" text-anchor="middle">produto</text>
+<text x="490" y="674" fill="#8b949e" font-size="12">1ª linha (números → N) + arquivo:linha</text>
+<text x="60" y="710" fill="#8b949e" font-size="12">Agregador: a falha do runner JUnit que só repete as outras. Se for a ÚNICA falha, ela fica (é a única pista).</text>
+<rect x="820" y="440" width="420" height="290" rx="8" fill="#161b22" stroke="#30363d"/>
+<text x="840" y="468" fill="#e6edf3" font-size="14" font-weight="700">Impressão digital</text>
+<text x="840" y="500" fill="#bc8cff" font-size="13" font-family="Consolas, Menlo, monospace">:crypto.hash(:sha256,</text>
+<text x="840" y="522" fill="#e6edf3" font-size="13" font-family="Consolas, Menlo, monospace">  "#{tipo}|#{causa}|#{local}")</text>
+<text x="840" y="544" fill="#bc8cff" font-size="13" font-family="Consolas, Menlo, monospace">|> Base.encode16(case: :lower)</text>
+<text x="840" y="566" fill="#bc8cff" font-size="13" font-family="Consolas, Menlo, monospace">|> binary_part(0, 10)</text>
+<text x="840" y="588" fill="#3fb950" font-size="13" font-family="Consolas, Menlo, monospace">→ "mcp-088c8ef822"</text>
+<text x="840" y="622" fill="#8b949e" font-size="12" >Não depende do número do build, do horário</text>
+<text x="840" y="641" fill="#8b949e" font-size="12" >nem dos milissegundos no erro: builds</text>
+<text x="840" y="660" fill="#8b949e" font-size="12" >diferentes, mesma causa → mesmo valor.</text>
+<text x="840" y="679" fill="#8b949e" font-size="12" >Vira rótulo no Jira → antes de criar, a busca</text>
+<text x="840" y="698" fill="#8b949e" font-size="12" font-family="Consolas, Menlo, monospace">labels = "mcp-…" AND statusCategory != Done</text>
+<text x="840" y="717" fill="#8b949e" font-size="12" >acha a issue aberta e não duplica.</text>
+</svg>

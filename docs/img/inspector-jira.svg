@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 785" width="1280" height="785" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="1280" height="785" rx="12" fill="#0b0e14"/>
+<rect width="1280" height="40" rx="12" fill="#161b22"/><rect y="28" width="1280" height="12" fill="#161b22"/>
+<circle cx="24" cy="20" r="6" fill="#f85149"/><circle cx="44" cy="20" r="6" fill="#d29922"/><circle cx="64" cy="20" r="6" fill="#3fb950"/>
+<text x="640.0" y="25" fill="#8b949e" font-size="13" text-anchor="middle">Windows PowerShell — MCP Inspector (CLI) → ClientesMcp → Jenkins / Jira Cloud · saída real de 21/12/2026</text>
+<text x="24" y="72" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve"><tspan fill="#3fb950">PS&gt;</tspan><tspan fill="#e6edf3"> npx @modelcontextprotocol/inspector --cli cmd.exe /d /c infra\start_server.bat \</tspan></text>
+<text x="24" y="91" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve" fill="#e6edf3">      --method tools/call --tool-name <tspan fill="#58a6ff">jenkins_triagem</tspan> --tool-arg job=karate-api-tests --tool-arg build=16</text>
+<text x="24" y="114" fill="#8b949e" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">{</text>
+<text x="24" y="133" fill="#e6edf3" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">  &quot;job&quot;: &quot;karate-api-tests&quot;, &quot;build&quot;: 16, &quot;resultado&quot;: &quot;falha&quot;,</text>
+<text x="24" y="152" fill="#3fb950" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">  &quot;causas&quot;: 1, &quot;falhas_reais&quot;: 71, &quot;falhas_agregadoras_descartadas&quot;: 1,</text>
+<text x="24" y="171" fill="#e6edf3" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">  &quot;grupos&quot;: [{</text>
+<text x="24" y="190" fill="#d29922" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">    &quot;tipo&quot;: &quot;ambiente&quot;, &quot;testes&quot;: 71,</text>
+<text x="24" y="209" fill="#e6edf3" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">    &quot;causa&quot;: &quot;Host &#x27;serverest&#x27; não encontrado (DNS): o serviço está parado ou fora da rede&quot;,</text>
+<text x="24" y="228" fill="#bc8cff" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">    &quot;impressao_digital&quot;: &quot;mcp-088c8ef822&quot;,</text>
+<text x="24" y="247" fill="#e6edf3" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">    &quot;sugestao&quot;: { &quot;tipo_issue&quot;: &quot;tarefa&quot;, &quot;resumo&quot;: &quot;karate-api-tests #16: Host &#x27;serverest&#x27; …&quot; }</text>
+<text x="24" y="266" fill="#8b949e" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">  }]</text>
+<text x="24" y="285" fill="#8b949e" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">}</text>
+<text x="24" y="329" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve"><tspan fill="#3fb950">PS&gt;</tspan><tspan fill="#e6edf3"> npx @modelcontextprotocol/inspector --cli cmd.exe /d /c infra\start_server.bat \</tspan></text>
+<text x="24" y="348" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve" fill="#e6edf3">      --method tools/call --tool-name <tspan fill="#58a6ff">jira_criar_issue</tspan> --tool-arg projeto=KAN --tool-arg tipo=tarefa --tool-arg &quot;resumo=…&quot; --tool-arg impressao_digital=mcp-088c8ef822</text>
+<text x="24" y="371" fill="#8b949e" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">{</text>
+<text x="24" y="390" fill="#d29922" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">  &quot;previa&quot;: true,</text>
+<text x="24" y="409" fill="#e6edf3" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">  &quot;criaria&quot;: { &quot;projeto&quot;: &quot;KAN&quot;, &quot;tipo&quot;: &quot;Tarefa&quot;, &quot;rotulos&quot;: [&quot;clientes-mcp&quot;, &quot;mcp-088c8ef822&quot;] },</text>
+<text x="24" y="428" fill="#e6edf3" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">  &quot;aviso&quot;: &quot;NADA foi criado. Mostre esta prévia ao usuário; para criar, chame de novo com … confirmar: true.&quot;</text>
+<text x="24" y="447" fill="#8b949e" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">}</text>
+<text x="24" y="491" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve"><tspan fill="#3fb950">PS&gt;</tspan><tspan fill="#e6edf3"> npx @modelcontextprotocol/inspector --cli cmd.exe /d /c infra\start_server.bat \</tspan></text>
+<text x="24" y="510" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve" fill="#e6edf3">      --method tools/call --tool-name <tspan fill="#58a6ff">jira_criar_issue</tspan> … --tool-arg &quot;descricao=…&quot; --tool-arg impressao_digital=mcp-088c8ef822 --tool-arg confirmar=true</text>
+<text x="24" y="533" fill="#8b949e" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">{</text>
+<text x="24" y="552" fill="#3fb950" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">  &quot;criada&quot;: true, &quot;chave&quot;: &quot;KAN-9&quot;,</text>
+<text x="24" y="571" fill="#e6edf3" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">  &quot;link&quot;: &quot;https://&lt;seu-site&gt;.atlassian.net/browse/KAN-9&quot;</text>
+<text x="24" y="590" fill="#8b949e" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">}</text>
+<text x="24" y="634" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve"><tspan fill="#3fb950">PS&gt;</tspan><tspan fill="#e6edf3"> npx @modelcontextprotocol/inspector --cli cmd.exe /d /c infra\start_server.bat \</tspan></text>
+<text x="24" y="653" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve" fill="#e6edf3">      --method tools/call --tool-name <tspan fill="#58a6ff">jira_criar_issue</tspan> … (o mesmo comando, de novo) … --tool-arg confirmar=true</text>
+<text x="24" y="676" fill="#8b949e" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">{</text>
+<text x="24" y="695" fill="#bc8cff" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">  &quot;ja_existe&quot;: true, &quot;chave&quot;: &quot;KAN-9&quot;, &quot;status&quot;: &quot;Tarefas pendentes&quot;,</text>
+<text x="24" y="714" fill="#e6edf3" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">  &quot;aviso&quot;: &quot;Já existe uma issue aberta para esta causa (mesma impressão digital). Nada foi criado; …&quot;</text>
+<text x="24" y="733" fill="#8b949e" font-size="13" font-family="Consolas, Menlo, monospace" xml:space="preserve">}</text>
+<text x="24" y="769" fill="#6e7681" font-size="12">JSON do campo content[0].text, formatado e resumido para caber · endereço do site Atlassian mascarado</text>
+</svg>
