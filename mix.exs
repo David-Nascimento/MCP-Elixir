@@ -4,7 +4,7 @@ defmodule ClientesMcp.MixProject do
   def project do
     [
       app: :clientes_mcp,
-      version: "0.1.0",
+      version: "1.1.0",
       elixir: "~> 1.19",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
@@ -63,8 +63,8 @@ defmodule ClientesMcp.MixProject do
   defp deps do
     [
       {:mcp_elixir_sdk, "~> 1.1"},
-      # Cliente HTTP: usado para falar com o DataSeed (massa de dados) e,
-      # depois, com Jenkins e Jira. O SDK também precisa dele para compilar
+      # Cliente HTTP: usado para falar com o DataSeed (massa de dados).
+      # O SDK também precisa dele para compilar
       # (usa a struct %Req.Response{}).
       # Mantenha mint/hpax atualizados com:  mix deps.update mint hpax
       {:req, "~> 0.5"}

@@ -51,46 +51,12 @@ mix_args = ["clientes_mcp.server", "--no-compile", "--no-deps-check"]
 pasta_teste =
   Path.join(System.tmp_dir!(), "clientes_mcp_e2e_#{System.unique_integer([:positive])}")
 
-# Jenkins e Jira: usam as variáveis do ambiente ou, se faltarem, as do
-# infra/.env. Só as variáveis pedidas; tokens nunca são impressos.
-ler_env = fn nomes ->
-  arquivo =
-    case File.read("infra/.env") do
-      {:ok, conteudo} -> String.split(conteudo, ~r/\r?\n/)
-      _ -> []
-    end
-
-  for nome <- nomes, into: %{} do
-    do_arquivo =
-      Enum.find_value(arquivo, fn linha ->
-        case String.split(String.trim(linha), "=", parts: 2) do
-          [^nome, valor] when valor != "" -> String.trim(valor)
-          _ -> nil
-        end
-      end)
-
-    {nome, System.get_env(nome) || do_arquivo}
-  end
-end
-
-completo? = fn mapa -> Enum.all?(mapa, fn {_, v} -> is_binary(v) and v != "" end) end
-
-jenkins_env =
-  ler_env.(~w(CLIENTES_MCP_JENKINS_URL CLIENTES_MCP_JENKINS_USUARIO CLIENTES_MCP_JENKINS_TOKEN))
-
-jira_env = ler_env.(~w(CLIENTES_MCP_JIRA_URL CLIENTES_MCP_JIRA_EMAIL CLIENTES_MCP_JIRA_TOKEN))
-
-jenkins_configurado? = completo?.(jenkins_env)
-jira_configurado? = completo?.(jira_env)
-
 env =
   [
     {"CLIENTES_MCP_DATA_DIR", pasta_teste},
     {"CLIENTES_MCP_DADOS_EXEMPLO", "true"},
     {"CLIENTES_MCP_LOG_LEVEL", "warning"}
-  ] ++
-    if(jenkins_configurado?, do: Map.to_list(jenkins_env), else: []) ++
-    if(jira_configurado?, do: Map.to_list(jira_env), else: [])
+  ]
 
 defmodule Checagem do
   # (Um módulo definido no próprio script não pode ser importado com `import`
@@ -135,7 +101,7 @@ IO.puts("Pasta de dados temporária: #{pasta_teste}")
     transport: {MCP.Transport.Stdio, command: command, args: args, env: env},
     client_info: %{name: "clientes-mcp-test", version: "1.0.0"},
     # A subida de uma VM Erlang no Windows pode passar de 5 s.
-    # 120 s: folga para serviços externos lentos (DataSeed, Jenkins, Jira).
+    # 120 s: folga para o DataSeed, um serviço externo.
     request_timeout: 120_000
   )
 
@@ -147,17 +113,36 @@ try do
   IO.puts("\nConexão")
 
   Checagem.ok!(
-    "initialize",
+    "initialize: nome, título, versão e instruções",
     MCP.Client.connect(client, 35_000),
-    &(&1.server_info.name == "clientes-mcp")
+    fn r ->
+      r.server_info.name == "clientes-mcp" and r.server_info.title == "ClientesMcp" and
+        is_binary(r.server_info.version) and is_binary(r.instructions) and
+        r.instructions =~ "IRREVERSÍVEIS" and
+        Map.has_key?(Jason.decode!(Jason.encode!(r.server_capabilities)), "completions")
+    end
   )
 
   IO.puts("\nTools de leitura (com dados mascarados)")
 
   Checagem.ok!(
-    "tools/list tem 23 tools (8 clientes + 4 massa + 6 Jenkins + 5 Jira)",
+    "tools/list tem 12 tools (8 de clientes + 4 de massa)",
     MCP.Client.list_tools(client),
-    &(length(&1["tools"]) == 23)
+    &(length(&1["tools"]) == 12)
+  )
+
+  Checagem.ok!(
+    "tools/list: título e anotações; só 3 destrutivas",
+    MCP.Client.list_tools(client),
+    fn r ->
+      tools = r["tools"]
+
+      destrutivas =
+        for t <- tools, get_in(t, ["annotations", "destructiveHint"]) == true, do: t["name"]
+
+      Enum.all?(tools, &(is_binary(&1["title"]) and is_map(&1["annotations"]))) and
+        Enum.sort(destrutivas) == ~w(anonymize_client delete_client update_client)
+    end
   )
 
   Checagem.ok!("list_clients: 3 clientes, e-mail mascarado", call.("list_clients", %{}), fn r ->
@@ -359,126 +344,6 @@ try do
         Enum.count(trilha, &(&1["operacao"] == "gerar_massa" and &1["resultado"] == "ok")) == 3
       end
     )
-  end
-
-  # Jenkins (só leitura): roda se URL, usuário e token estiverem definidos.
-  if jenkins_configurado? do
-    IO.puts("\nJenkins (#{jenkins_env["CLIENTES_MCP_JENKINS_URL"]})")
-
-    Checagem.ok!("jenkins_status", call.("jenkins_status", %{}), fn r ->
-      Checagem.json(r)["status"] == "no ar"
-    end)
-
-    jobs =
-      Checagem.ok!("jenkins_listar_jobs", call.("jenkins_listar_jobs", %{}), fn r ->
-        Checagem.json(r)["total"] >= 1
-      end)
-      |> Checagem.json()
-      |> Map.fetch!("jobs")
-
-    case Enum.find(jobs, & &1["ultimo_build"]) do
-      nil ->
-        IO.puts("  [aviso] nenhum job tem build ainda: rode um no Jenkins para testar o resto")
-
-      %{"nome" => job} ->
-        Checagem.ok!(
-          "jenkins_build #{job} (último)",
-          call.("jenkins_build", %{"job" => job}),
-          fn r ->
-            is_integer(Checagem.json(r)["numero"])
-          end
-        )
-
-        Checagem.ok!(
-          "jenkins_log #{job} (10 linhas)",
-          call.("jenkins_log", %{"job" => job, "linhas" => 10}),
-          fn r ->
-            Checagem.json(r)["linhas_mostradas"] in 1..10
-          end
-        )
-
-        Checagem.ok!(
-          "jenkins_triagem #{job} (agrupa por causa)",
-          call.("jenkins_triagem", %{"job" => job}),
-          fn r -> is_integer(Checagem.json(r)["causas"]) end
-        )
-
-        # Com JUnit vem o relatório; sem JUnit vem um erro explicado. Os dois valem.
-        Checagem.ok!(
-          "jenkins_testes #{job} responde",
-          call.("jenkins_testes", %{"job" => job}),
-          fn r ->
-            r["isError"] == true or is_integer(Checagem.json(r)["passaram"])
-          end
-        )
-    end
-
-    Checagem.ok!(
-      "jenkins_build com nome perigoso -> recusado",
-      call.("jenkins_build", %{"job" => "../script"}),
-      &(&1["isError"] == true)
-    )
-  else
-    IO.puts(
-      "\nJenkins: pulado (defina CLIENTES_MCP_JENKINS_URL, _USUARIO e _TOKEN no infra/.env)"
-    )
-  end
-
-  # Jira Cloud (só leitura): roda se URL, e-mail e token estiverem definidos.
-  if jira_configurado? do
-    IO.puts("\nJira (#{jira_env["CLIENTES_MCP_JIRA_URL"]})")
-
-    Checagem.ok!("jira_status", call.("jira_status", %{}), fn r ->
-      Checagem.json(r)["status"] == "no ar"
-    end)
-
-    # O Jira Cloud recusa JQL sem filtro; "updated >= -365d" limita a busca.
-    busca =
-      Checagem.ok!(
-        "jira_buscar (atualizadas no último ano, até 5)",
-        call.("jira_buscar", %{
-          "jql" => "updated >= -365d ORDER BY updated DESC",
-          "quantidade" => 5
-        }),
-        fn r -> is_list(Checagem.json(r)["issues"]) end
-      )
-
-    case Checagem.json(busca)["issues"] do
-      [%{"chave" => chave} | _] ->
-        Checagem.ok!("jira_issue #{chave}", call.("jira_issue", %{"chave" => chave}), fn r ->
-          Checagem.json(r)["chave"] == chave
-        end)
-
-        # SÓ a prévia: o teste ponta a ponta nunca cria nada no seu Jira.
-        [projeto | _] = String.split(chave, "-")
-
-        Checagem.ok!(
-          "jira_criar_issue SEM confirmar -> só prévia (#{projeto})",
-          call.("jira_criar_issue", %{
-            "projeto" => projeto,
-            "tipo" => "tarefa",
-            "resumo" => "Prévia do teste ponta a ponta do ClientesMcp (não deve ser criada)"
-          }),
-          fn r -> Checagem.json(r)["previa"] == true end
-        )
-
-        Checagem.ok!(
-          "jira_comentarios #{chave}",
-          call.("jira_comentarios", %{"chave" => chave, "quantidade" => 3}),
-          fn r -> is_list(Checagem.json(r)["comentarios"]) end
-        )
-
-      [] ->
-        IO.puts("  [aviso] nenhuma issue atualizada no último ano: crie uma para testar o resto")
-    end
-
-    Checagem.ok!(
-      "jira_issue com chave fora do formato -> recusada",
-      call.("jira_issue", %{"chave" => "../QA-1"}),
-      &(&1["isError"] == true)
-    )
-  else
-    IO.puts("\nJira: pulado (defina CLIENTES_MCP_JIRA_URL, _EMAIL e _TOKEN no infra/.env)")
   end
 
   IO.puts("\nOK: todas as checagens passaram.")

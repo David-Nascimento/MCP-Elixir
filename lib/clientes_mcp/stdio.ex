@@ -20,8 +20,6 @@ defmodule ClientesMcp.Stdio do
        `erl.exe` órfãos quando o cliente desconecta.
   """
 
-  @server_info %{name: "clientes-mcp", version: "1.0.0"}
-
   @spec run() :: no_return()
   def run do
     {:ok, _apps} = Application.ensure_all_started(:clientes_mcp)
@@ -51,13 +49,17 @@ defmodule ClientesMcp.Stdio do
   @spec child_spec() :: Supervisor.child_spec()
   def child_spec do
     Supervisor.child_spec(
-      {MCP.Server,
-       transport: {MCP.Transport.Stdio, mode: :server},
-       handler:
-         {ClientesMcp.Server,
-          data_dir: Application.get_env(:clientes_mcp, :data_dir),
-          dados_exemplo: Application.get_env(:clientes_mcp, :dados_exemplo, true)},
-       server_info: @server_info},
+      {
+        MCP.Server,
+        # Identidade e instruções para o cliente e o modelo (ver ClientesMcp.Catalogo).
+        transport: {MCP.Transport.Stdio, mode: :server},
+        handler:
+          {ClientesMcp.Server,
+           data_dir: Application.get_env(:clientes_mcp, :data_dir),
+           dados_exemplo: Application.get_env(:clientes_mcp, :dados_exemplo, true)},
+        server_info: ClientesMcp.Catalogo.server_info(),
+        instructions: ClientesMcp.Catalogo.instrucoes()
+      },
       id: ClientesMcp.MCPServer,
       restart: :temporary
     )

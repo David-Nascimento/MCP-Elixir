@@ -30,7 +30,7 @@ defmodule ClientesMcp.ServerTest do
   end
 
   describe "tools" do
-    test "anuncia as 8 tools de clientes, 4 de massa, 6 do Jenkins e 5 do Jira, com inputSchema",
+    test "anuncia as 8 tools de clientes e as 4 de massa, com inputSchema",
          %{
            state: state
          } do
@@ -41,7 +41,7 @@ defmodule ClientesMcp.ServerTest do
       assert Enum.take(nomes, 8) ==
                ~w(list_clients get_client search_clients add_client update_client anonymize_client delete_client export_client_data)
 
-      assert length(nomes) == 23
+      assert length(nomes) == 12
 
       assert Enum.all?(tools, &(&1["inputSchema"]["type"] == "object"))
     end
@@ -263,4 +263,65 @@ defmodule ClientesMcp.ServerTest do
       assert {:error, -32_602, _msg, ^state} = Server.handle_get_prompt("x", %{}, state)
     end
   end
+
+  describe "catálogo (anotações, autocompletar)" do
+    test "toda tool tem título e anotações coerentes", %{state: state} do
+      {:ok, tools, nil, _} = Server.handle_list_tools(nil, state)
+
+      for t <- tools do
+        assert is_binary(t["title"]), t["name"]
+
+        assert %{"readOnlyHint" => ro, "idempotentHint" => _, "openWorldHint" => _} =
+                 t["annotations"]
+
+        assert t["annotations"]["title"] == t["title"]
+
+        if ro,
+          do: refute(Map.has_key?(t["annotations"], "destructiveHint")),
+          else: assert(is_boolean(t["annotations"]["destructiveHint"]))
+      end
+
+      por_nome = Map.new(tools, &{&1["name"], &1["annotations"]})
+
+      destrutivas = for {n, a} <- por_nome, a["destructiveHint"] == true, do: n
+      assert Enum.sort(destrutivas) == ~w(anonymize_client delete_client update_client)
+
+      leitura = for {n, a} <- por_nome, a["readOnlyHint"], do: n
+
+      assert Enum.sort(leitura) ==
+               ~w(get_client list_clients listar_massas listar_segmentos search_clients status_dataseed)
+
+      externas = for {n, a} <- por_nome, a["openWorldHint"], do: n
+      assert Enum.sort(externas) == ~w(gerar_massa listar_segmentos status_dataseed)
+    end
+
+    test "tool sem anotação não sobe" do
+      assert_raise ArgumentError, ~r/não tem anotações/, fn ->
+        ClientesMcp.Catalogo.com_anotacoes([%{"name" => "nova_tool"}])
+      end
+    end
+
+    test "autocompletar sugere só ids (nunca nomes)", %{state: state} do
+      ref = %{"type" => "ref/resource", "uri" => "clientes://{id}"}
+
+      assert {:ok, %{"values" => ["1", "2", "3"]}, _} =
+               Server.handle_complete(ref, %{"name" => "id", "value" => ""}, state)
+
+      assert {:ok, %{"values" => ["2"]}, _} =
+               Server.handle_complete(ref, %{"name" => "id", "value" => "2"}, state)
+
+      {:ok, completo, _} = Server.handle_complete(ref, %{"name" => "id", "value" => ""}, state)
+      refute inspect(completo) =~ "Silva"
+    end
+
+    test "identidade e instruções do servidor" do
+      info = ClientesMcp.Catalogo.server_info()
+      assert info.name == "clientes-mcp"
+      assert info.title == "ClientesMcp"
+      assert info.version == to_string(Application.spec(:clientes_mcp, :vsn))
+      assert ClientesMcp.Catalogo.instrucoes() =~ "IRREVERSÍVEIS"
+    end
+  end
+
+  doctest ClientesMcp.Catalogo
 end

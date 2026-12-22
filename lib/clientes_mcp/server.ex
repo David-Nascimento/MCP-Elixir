@@ -9,11 +9,6 @@ defmodule ClientesMcp.Server do
       `update_client`, `anonymize_client`, `delete_client`, `export_client_data`
     * **Tools de massa de dados** (via DataSeed, em `ClientesMcp.Massa`):
       `status_dataseed`, `listar_segmentos`, `gerar_massa`, `listar_massas`
-    * **Tools do Jenkins**, só leitura (em `ClientesMcp.Jenkins`):
-      `jenkins_status`, `jenkins_listar_jobs`, `jenkins_build`, `jenkins_testes`,
-      `jenkins_triagem`, `jenkins_log`
-    * **Tools do Jira Cloud** (em `ClientesMcp.Jira`): `jira_status`,
-      `jira_buscar`, `jira_issue`, `jira_comentarios` e `jira_criar_issue`
       (prévia + `confirmar: true`)
     * **Resources**: `clientes://{id}` e `privacidade://aviso`
     * **Prompts**: `resumo_clientes`
@@ -48,10 +43,9 @@ defmodule ClientesMcp.Server do
   alias ClientesMcp.{
     Armazenamento,
     Auditoria,
+    Catalogo,
     Clientes,
     Exportacao,
-    Jenkins,
-    Jira,
     Massa,
     Privacidade
   }
@@ -179,8 +173,6 @@ defmodule ClientesMcp.Server do
 
   @nomes Enum.map(@tools, & &1["name"])
   @massa Massa.nomes()
-  @jenkins Jenkins.nomes()
-  @jira Jira.nomes()
 
   @aviso """
   # Aviso de privacidade — ClientesMcp
@@ -250,23 +242,14 @@ defmodule ClientesMcp.Server do
   @impl true
   def handle_list_tools(_cursor, state) do
     max = Application.get_env(:clientes_mcp, :max_registros, 200)
-    {:ok, @tools ++ Massa.tools(max) ++ Jenkins.tools() ++ Jira.tools(), nil, state}
+    # Título e dicas de comportamento de cada tool vêm do Catalogo.
+    {:ok, Catalogo.com_anotacoes(@tools ++ Massa.tools(max)), nil, state}
   end
 
   # Tools de massa de dados: delegadas ao módulo ClientesMcp.Massa.
   @impl true
   def handle_call_tool(nome, args, state) when nome in @massa do
     responder(Massa.chamar(nome, args || %{}, Massa.contexto(state.data_dir)), state)
-  end
-
-  # Tools do Jenkins (só leitura): delegadas ao módulo ClientesMcp.Jenkins.
-  def handle_call_tool(nome, args, state) when nome in @jenkins do
-    responder(Jenkins.chamar(nome, args || %{}, Jenkins.contexto()), state)
-  end
-
-  # Tools do Jira Cloud: delegadas ao módulo ClientesMcp.Jira.
-  def handle_call_tool(nome, args, state) when nome in @jira do
-    responder(Jira.chamar(nome, args || %{}, Jira.contexto(state.data_dir)), state)
   end
 
   def handle_call_tool(nome, %{"id" => id} = args, state) when is_binary(id) do
@@ -476,6 +459,16 @@ defmodule ClientesMcp.Server do
     {:error, @resource_not_found, "Recurso não encontrado: #{uri}", state}
   end
 
+  # --- Autocompletar (completion/complete) ---
+
+  # Sugere ids para clientes://{id} e focos para o prompt resumo_clientes.
+  # A regra (e a garantia de não vazar nomes) está em Catalogo.completar/3.
+  @impl true
+  def handle_complete(ref, argumento, state) do
+    ids = Enum.map(state.clients, & &1.id)
+    {:ok, Catalogo.completar(ref, argumento, ids), state}
+  end
+
   # --- Prompts ---
 
   @impl true
@@ -528,7 +521,7 @@ defmodule ClientesMcp.Server do
 
   defp json(dado), do: %{"type" => "text", "text" => Jason.encode!(dado)}
 
-  # Converte a resposta dos módulos de tools (Massa, Jenkins, Jira) no formato do SDK.
+  # Converte a resposta do módulo de tools de massa no formato do SDK.
   defp responder({:ok, resultado}, state), do: {:ok, [json(resultado)], state}
   defp responder({:erro, mensagem}, state), do: erro_execucao(mensagem, state)
   defp responder({:invalido, mensagem}, state), do: {:error, @invalid_params, mensagem, state}

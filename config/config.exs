@@ -29,30 +29,6 @@ config :clientes_mcp,
   max_registros: 100,
   dataseed_cliente: ClientesMcp.DataSeed.HTTP
 
-# Jenkins (só leitura). Sem URL, usuário e token, as tools do Jenkins
-# respondem "não configurado". Os valores vêm do infra/.env (runtime.exs);
-# o token NUNCA deve ser escrito aqui.
-#   jenkins_timeout_ms: tempo máximo por chamada
-#   jenkins_cliente:    quem faz as chamadas (os testes usam um falso)
-config :clientes_mcp,
-  jenkins_url: nil,
-  jenkins_usuario: nil,
-  jenkins_token: nil,
-  jenkins_timeout_ms: 15_000,
-  jenkins_cliente: ClientesMcp.Jenkins.HTTP
-
-# Jira Cloud (só leitura). Mesma ideia do Jenkins: sem URL, e-mail e token,
-# as tools respondem "não configurado". O token NUNCA deve ser escrito aqui.
-config :clientes_mcp,
-  jira_url: nil,
-  jira_email: nil,
-  jira_token: nil,
-  jira_timeout_ms: 15_000,
-  jira_cliente: ClientesMcp.Jira.HTTP
-
 if config_env() == :test do
-  config :clientes_mcp,
-    dataseed_cliente: ClientesMcp.DataSeed.Falso,
-    jenkins_cliente: ClientesMcp.Jenkins.Falso,
-    jira_cliente: ClientesMcp.Jira.Falso
+  config :clientes_mcp, dataseed_cliente: ClientesMcp.DataSeed.Falso
 end
