@@ -7,9 +7,6 @@ carteira de clientes com **LGPD** e a um gerador de **massa de dados** para test
 
 ![Arquitetura do ClientesMcp](docs/img/arquitetura.svg)
 
-> A integração com **Jenkins e Jira** (triagem de falhas e abertura de bugs) vive no
-> [agentes-qa-hub](https://github.com/David-Nascimento/agentes-qa-hub), na agente Mnemósine.
-
 ## Tools
 
 | Grupo | Tools | Destaque |
@@ -136,7 +133,6 @@ config/{config,runtime}.exs · infra/ · docs/ · scripts/ · test/support/data_
 - **Windows**: um `Port` do Erlang não conversa com filho aberto via `cmd.exe`; o teste abre o `erl.exe` direto. Clientes em Node (Codex, Claude Desktop, Inspector) funcionam com `cmd.exe /c`.
 - **UTF-8 explícito** (`:io.setopts/2`) e **encerrar no EOF** do stdin (sem `erl.exe` órfão).
 - **`{:req, ...}` é necessário**: o SDK não compila sem ele.
-- **Um dono por integração**: Jenkins e Jira ficaram no agentes-qa-hub para não haver dois robôs escrevendo no mesmo Jira.
 
 ## Licença
 
